@@ -1,20 +1,23 @@
-/* Bản đồ đường sá, sông hồ, ranh giới và địa danh nằm sẵn trong máy (map.bin), vẽ được khi không có mạng. */
+/* Bản đồ cả Việt Nam nằm sẵn trong máy (thư mục bd), vẽ được khi không có mạng.
+   Ba mức: 0 = tổng quan cả nước, 1 = ô mức 8 cho lúc phóng 10-11, 2 = ô mức 11 có đủ mọi đường. Chỉ nạp ô đang xem. */
 (function () {
 'use strict';
 //            màu ruột    viền       bề rộng ở mức phóng 10, 13, 16, 19   hiện từ mức
 var STYLE = {
-  trunk:        ['#f3a93c', '#b8730f', [2.2, 4, 9, 20], 6], primary: ['#f8cf6a', '#bd9427', [1.8, 3.4, 8, 18], 7],
+  trunk:        ['#f3a93c', '#b8730f', [2.2, 4, 9, 20], 6], primary: ['#f8cf6a', '#bd9427', [1.8, 3.4, 8, 18], 8],
   secondary:    ['#fff', '#8d9aa5', [1.2, 2.8, 7, 16], 9], tertiary: ['#fff', '#9aa6b0', [0.9, 2.2, 6, 14], 10],
   unclassified: ['#fff', '#aab4bd', [0.6, 1.5, 5, 12], 12], residential: ['#fff', '#b4bdc5', [0.4, 1, 4.4, 11], 13],
   track:        ['#fff', '#c3bcae', [0.3, 0.7, 2.4, 6], 14], rail: ['#7b8794', null, [0.8, 1.4, 2.5, 4], 9],
-  river:        ['#9cc6df', null, [1, 2, 4, 9], 8], stream: ['#b4d5e6', null, [0.5, 1, 2, 4], 12], water: ['#aed3e6', null, null, 7],
+  service:      ['#fff', '#c3cad0', [0.3, 0.7, 2.6, 7], 15],
+  river:        ['#9cc6df', null, [1, 2, 4, 9], 8], stream: ['#b4d5e6', null, [0.5, 1, 2, 4], 12], water: ['#aed3e6', null, null, 4],
   commune:      ['#a98fbe', null, [0.6, 1, 1.6, 2.5], 10], province: ['#8f6bb0', null, [1.4, 2.2, 3.2, 5], 6]
 };
-var ORDER = ['water', 'stream', 'river', 'commune', 'province', 'track', 'residential', 'unclassified', 'rail', 'tertiary', 'secondary', 'primary', 'trunk'];
-function width(a, z) { var s = [10, 13, 16, 19]; if (z <= 10) return a[0]; for (var i = 1; i < 4; i++) if (z <= s[i]) return a[i - 1] + (a[i] - a[i - 1]) * (z - s[i - 1]) / 3; return a[3]; }
-var CELL = 1 / 4096;   // lưới tra nhanh, cỡ một mảnh bản đồ mức 12
+var ORDER = ['water', 'stream', 'river', 'commune', 'province', 'track', 'service', 'residential', 'unclassified', 'rail', 'tertiary', 'secondary', 'primary', 'trunk'];
+function width(a, z) { var s = [10, 13, 16, 19]; if (z <= 10) return a[0] * Math.max(0.35, 1 - (10 - z) * 0.17); for (var i = 1; i < 4; i++) if (z <= s[i]) return a[i - 1] + (a[i] - a[i - 1]) * (z - s[i - 1]) / 3; return a[3]; }
+var LEVEL = [{ z: 0, g: 256 }, { z: 8, g: 4096 }, { z: 11, g: 16384 }];      // g: số ô của lưới tra nhanh trên một chiều
+function levelOf(z) { return z < 10 ? 0 : z < 12 ? 1 : 2; }
 
-function decode(buf) {
+function decode(buf, G) {
   var dv = new DataView(buf), hl = dv.getUint32(0, true), u = new Uint8Array(buf), h = JSON.parse(new TextDecoder().decode(u.subarray(4, 4 + hl)));
   var n = h.n, xy = new Float64Array(h.pts * 2), start = new Uint32Array(n + 1), cls = new Uint8Array(n), nm = new Uint16Array(n), box = new Float64Array(n * 4), grid = new Map();
   var p = 4 + hl, k = 0, px = 0, py = 0;
@@ -28,21 +31,35 @@ function decode(buf) {
       xy[k * 2] = mx; xy[k * 2 + 1] = my; k++; if (mx < a) a = mx; if (mx > d) d = mx; if (my < b) b = my; if (my > e) e = my;
     }
     box.set([a, b, d, e], i * 4);
-    for (var gx = Math.floor(a / CELL); gx <= Math.floor(d / CELL); gx++) for (var gy = Math.floor(b / CELL); gy <= Math.floor(e / CELL); gy++) { var q = gx * 8192 + gy, l = grid.get(q); if (!l) grid.set(q, l = []); l.push(i); }
+    for (var gx = Math.floor(a * G); gx <= Math.floor(d * G); gx++) for (var gy = Math.floor(b * G); gy <= Math.floor(e * G); gy++) { var q = gx * 65536 + gy, l = grid.get(q); if (!l) grid.set(q, l = []); l.push(i); }
   }
   start[n] = k;
-  return { h: h, xy: xy, start: start, cls: cls, nm: nm, box: box, grid: grid };
+  return { h: h, xy: xy, start: start, cls: cls, nm: nm, box: box, grid: grid, G: G };
 }
+/* Kho mảnh bản đồ: giữ 24 mảnh dùng gần nhất. */
+var store = new Map(), root = 'bd/';
+function chunk(lv, x, y) {
+  var k = lv + '/' + x + '_' + y, e = store.get(k); if (e) { store.delete(k); store.set(k, e); return e; }
+  e = fetch(root + k + '.bin').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { return e.d = decode(b, LEVEL[lv].g); }).catch(function () { return e.d = null; });
+  store.set(k, e); if (store.size > 24) store.forEach(function (v, q) { if (store.size > 24 && q !== '0/0_0' && q !== k) store.delete(q); });
+  return e;
+}
+function chunksIn(lv, x0, y0, x1, y1) { var n = Math.pow(2, LEVEL[lv].z), o = []; for (var x = Math.floor(x0 * n); x <= Math.floor(x1 * n); x++) for (var y = Math.floor(y0 * n); y <= Math.floor(y1 * n); y++) o.push([lv, x, y]); return o; }
 
 window.BaseMap = L.GridLayer.extend({
   options: { maxZoom: 20, minZoom: 6, pane: 'tilePane', zIndex: 1, attribution: '© OpenStreetMap contributors, Overture Maps', updateWhenZooming: false, keepBuffer: 1 },
-  setData: function (buf) { this.d = decode(buf); if (this._map) this.redraw(); },
-  createTile: function (c) {
-    var t = document.createElement('canvas'), r = Math.min(window.devicePixelRatio || 1, 2), S = 256, D = this.d; t.width = t.height = S * r;
+  /* Mảnh ảnh bản đồ luôn nằm gọn trong một mảnh dữ liệu. */
+  createTile: function (c, done) {
+    var t = document.createElement('canvas'), lv = levelOf(c.z), s = Math.pow(2, c.z - LEVEL[lv].z), self = this;
+    chunk(lv, Math.floor(c.x / s), Math.floor(c.y / s)).then(function (D) { self.paint(t, c, D); done(null, t); });
+    return t;
+  },
+  paint: function (t, c, D) {
+    var r = Math.min(window.devicePixelRatio || 1, 2), S = 256; t.width = t.height = S * r;
     var g = t.getContext('2d'); g.scale(r, r); g.fillStyle = '#eef1ea'; g.fillRect(0, 0, S, S); if (!D) return t;
     var N = Math.pow(2, c.z), pad = 12 / S / N, x0 = c.x / N, y0 = c.y / N, x1 = x0 + 1 / N, y1 = y0 + 1 / N, k = S * N, by = {}, seen = new Set();
-    for (var gx = Math.floor((x0 - pad) / CELL); gx <= Math.floor((x1 + pad) / CELL); gx++) for (var gy = Math.floor((y0 - pad) / CELL); gy <= Math.floor((y1 + pad) / CELL); gy++) {
-      var l = D.grid.get(gx * 8192 + gy); if (!l) continue;
+    for (var gx = Math.floor((x0 - pad) * D.G); gx <= Math.floor((x1 + pad) * D.G); gx++) for (var gy = Math.floor((y0 - pad) * D.G); gy <= Math.floor((y1 + pad) * D.G); gy++) {
+      var l = D.grid.get(gx * 65536 + gy); if (!l) continue;
       for (var i = 0; i < l.length; i++) {
         var f = l[i], cn = D.h.cls[D.cls[f]]; if (c.z < STYLE[cn][3]) { continue; }
         if (seen.has(f)) continue; seen.add(f);
@@ -73,23 +90,28 @@ window.BaseMap = L.GridLayer.extend({
 window.BaseLabels = L.Layer.extend({
   onAdd: function (m) { this._map = m; this.c = L.DomUtil.create('canvas', 'leaflet-zoom-hide', m.getPane('labels')); m.on('moveend resize', this.draw, this); this.draw(); },
   onRemove: function (m) { m.off('moveend resize', this.draw, this); this.c.remove(); this.c = null; },
-  setData: function (d) { this.d = d; if (this.c) this.draw(); },
   draw: function () {
-    var D = this.d, m = this._map; if (!D || !this.c) return;
+    var self = this, m = this._map, z = m.getZoom(), b = m.getPixelBounds(), k = 256 * Math.pow(2, z), my = this.turn = (this.turn || 0) + 1;
+    var l = z < 11 ? [] : chunksIn(levelOf(z), b.min.x / k, b.min.y / k, b.max.x / k, b.max.y / k).map(function (a) { return chunk(a[0], a[1], a[2]); });
+    Promise.all([chunk(0, 0, 0)].concat(l)).then(function (d) { if (my === self.turn && self.c && d[0]) self.paint(d[0], d.slice(1).filter(Boolean)); });
+  },
+  paint: function (D, near) {
+    var m = this._map;
     var s = m.getSize(), r = Math.min(window.devicePixelRatio || 1, 2), z = m.getZoom(), c = this.c, o = m.getPixelBounds().min, k = 256 * Math.pow(2, z), used = [];
     L.DomUtil.setPosition(c, m.containerPointToLayerPoint([0, 0])); c.width = s.x * r; c.height = s.y * r; c.style.width = s.x + 'px'; c.style.height = s.y + 'px';
     var g = c.getContext('2d'); g.scale(r, r); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     function free(x, y, w, h) { for (var i = 0; i < used.length; i++) { var q = used[i]; if (Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < (q[3] + h) / 2) return false; } used.push([x, y, w, h]); return true; }
-    var MINZ = [7, 9, 11, 12, 13], SIZE = [16, 14, 13, 12, 11.5];
-    D.h.labels.forEach(function (l) {
-      if (z < MINZ[l[3]]) return; var q = m.latLngToContainerPoint([l[2], l[1]]); if (q.x < -40 || q.y < -10 || q.x > s.x + 40 || q.y > s.y + 10) return;
+    var MINZ = [5, 9, 11, 12, 13], SIZE = [16, 14, 13, 12, 11.5];
+    if (!D.lm) D.lm = D.h.labels.map(function (l) { var n = Math.sin(l[2] * Math.PI / 180); return [l[1] / 360 + 0.5, 0.5 - Math.log((1 + n) / (1 - n)) / (4 * Math.PI)]; });
+    D.h.labels.forEach(function (l, i) {
+      if (z < MINZ[l[3]]) return; var q = { x: D.lm[i][0] * k - o.x, y: D.lm[i][1] * k - o.y }; if (q.x < -40 || q.y < -10 || q.x > s.x + 40 || q.y > s.y + 10) return;
       g.font = (l[3] < 3 ? '600 ' : '') + SIZE[l[3]] + 'px Roboto,-apple-system,sans-serif'; if (!free(q.x, q.y, g.measureText(l[0]).width + 12, 20)) return;
       g.strokeStyle = '#ffffffd9'; g.lineWidth = 3.5; g.strokeText(l[0], q.x, q.y); g.fillStyle = l[3] === 2 ? '#6b4a86' : '#2c3a47'; g.fillText(l[0], q.x, q.y);
     });
     if (z < 11) return;
     g.font = '600 11px Roboto,-apple-system,sans-serif';
-    var x0 = o.x / k, y0 = o.y / k, x1 = (o.x + s.x) / k, y1 = (o.y + s.y) / k, done = {}, best = [];
-    for (var gx = Math.floor(x0 / CELL); gx <= Math.floor(x1 / CELL); gx++) for (var gy = Math.floor(y0 / CELL); gy <= Math.floor(y1 / CELL); gy++) (D.grid.get(gx * 8192 + gy) || []).forEach(function (f) {
+    var x0 = o.x / k, y0 = o.y / k, x1 = (o.x + s.x) / k, y1 = (o.y + s.y) / k, best = [];
+    near.forEach(function (D) { var done = {}; for (var gx = Math.floor(x0 * D.G); gx <= Math.floor(x1 * D.G); gx++) for (var gy = Math.floor(y0 * D.G); gy <= Math.floor(y1 * D.G); gy++) (D.grid.get(gx * 65536 + gy) || []).forEach(function (f) {
       var cn = D.h.cls[D.cls[f]]; if (!D.nm[f] || done[f] || cn === 'water' || cn === 'commune') return; done[f] = 1;
       if (z < ({ trunk: 11, primary: 12, secondary: 13, tertiary: 14 }[cn] || 16)) return;
       for (var j = D.start[f]; j < D.start[f + 1] - 1; j++) {    // đoạn thẳng dài nhất đang nằm trong màn hình
@@ -97,7 +119,7 @@ window.BaseLabels = L.Layer.extend({
         if (mx < 0 || my < 0 || mx > s.x || my > s.y) continue;
         best.push([Math.hypot(bx - ax, by - ay), mx, my, Math.atan2(by - ay, bx - ax), D.h.names[D.nm[f]], cn === 'river' || cn === 'stream' ? 1 : 0, D.cls[f]]);
       }
-    });
+    }); });
     best.sort(function (a, b) { return a[6] - b[6] || b[0] - a[0]; });
     var cnt = {}; best.forEach(function (b) {
       var w = g.measureText(b[4]).width; if ((cnt[b[4]] || 0) >= 2 || b[0] < w * 0.35) return; var a = b[3]; if (a > Math.PI / 2) a -= Math.PI; if (a < -Math.PI / 2) a += Math.PI;
@@ -106,4 +128,30 @@ window.BaseLabels = L.Layer.extend({
     });
   }
 });
+
+/* Dùng cho mục Tối ưu: nạp trước các mảnh quanh vùng đo, rồi hỏi đường gần nhất và địa danh. */
+function merc(p) { var n = Math.sin(p.lat * Math.PI / 180); return { x: p.lon / 360 + 0.5, y: 0.5 - Math.log((1 + n) / (1 - n)) / (4 * Math.PI) }; }
+var held = {}, top = null;
+window.MapData = {
+  load: function (pts, m) {
+    var want = {}; pts.forEach(function (p) { var c = merc(p), r = m / 40075017 / Math.cos(p.lat * Math.PI / 180); chunksIn(2, c.x - r, c.y - r, c.x + r, c.y + r).forEach(function (a) { want[a[1] + '_' + a[2]] = a; }); });
+    var k = Object.keys(want).slice(0, 60); held = {};
+    return Promise.all([chunk(0, 0, 0).then(function (d) { top = d; })].concat(k.map(function (q) { return chunk(2, want[q][1], want[q][2]).then(function (d) { held[q] = d; }); })));
+  },
+  free: function () { held = {}; },
+  nearRoad: function (p, m) {
+    var c = merc(p), x = c.x, y = c.y, r = m / 40075017 / Math.cos(p.lat * Math.PI / 180), B = held[Math.floor(x * 2048) + '_' + Math.floor(y * 2048)]; if (!B) return top === null;
+    for (var gx = Math.floor((x - r) * B.G); gx <= Math.floor((x + r) * B.G); gx++) for (var gy = Math.floor((y - r) * B.G); gy <= Math.floor((y + r) * B.G); gy++) {
+      var l = B.grid.get(gx * 65536 + gy) || [];
+      for (var i = 0; i < l.length; i++) {
+        var f = l[i], b = f * 4; if (B.box[b] > x + r || B.box[b + 2] < x - r || B.box[b + 1] > y + r || B.box[b + 3] < y - r || /water|river|stream|commune|province|rail/.test(B.h.cls[B.cls[f]])) continue;
+        for (var j = B.start[f]; j < B.start[f + 1] - 1; j++) {
+          var ax = B.xy[j * 2] - x, ay = B.xy[j * 2 + 1] - y, dx = B.xy[j * 2 + 2] - x - ax, dy = B.xy[j * 2 + 3] - y - ay, t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1))), ux = ax + t * dx, uy = ay + t * dy; if (ux * ux + uy * uy < r * r) return true;
+        }
+      }
+    }
+    return false;
+  },
+  labels: function () { return top ? top.h.labels : []; }
+};
 })();

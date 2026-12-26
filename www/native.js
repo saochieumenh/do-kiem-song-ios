@@ -13,7 +13,7 @@ function kmz(text) {      // zip không nén, một file doc.kml
 function b64(u) { var s = ''; for (var i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); }
 window.nativeToast = function (t) { var e = document.getElementById('toast'); e.textContent = t; e.hidden = false; setTimeout(function () { e.hidden = true; }, 4000); };
 window.Native = {
-  manual: true, auto: true, version: function () { return '2.2 (iPhone)'; },
+  manual: true, auto: true, version: function () { return '2.3 (iPhone)'; },
   tileUrl: function (t, u) { return t === 'url' ? u : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'; },
   paste: function () { return Promise.resolve(call('paste')); },
   save: function (n, t) { call('save', n, /\.kmz$/.test(n) ? b64(kmz(t)) : t); },

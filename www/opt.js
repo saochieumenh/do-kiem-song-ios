@@ -148,8 +148,8 @@ P.after = function (c, b, cfg) {
 function share(v) { return v.filter(function (x) { return x >= GOAL; }).length / v.length; }
 
 /* Thử mọi tilt và azimuth hợp lý của một cell; trừ điểm khi làm hỏng chỗ đang tốt. */
-P.tune = function (c, z, h) {
-  var self = this, best = null, t0 = this.tlt(c), inZ = new Set(z), ok = some((this.served[c.name] || []).filter(function (b) { return !inZ.has(b) && b.srv >= WEAK; }), 40), H = h || this.hgt(c);
+P.tune = function (c, z) {
+  var self = this, best = null, t0 = this.tlt(c), inZ = new Set(z), ok = some((this.served[c.name] || []).filter(function (b) { return !inZ.has(b) && b.srv >= WEAK; }), 40), H = this.hgt(c);
   var lo = Math.max(0, t0 - 6), hi = Math.min(12, t0 + 6);
   for (var t = lo; t <= hi; t++) for (var s = -30; s <= 30; s += 10) {
     var cfg = { az: (c.az + s + 360) % 360, tilt: t, h: H }, v = z.map(function (b) { return self.after(c, b, cfg); }), g = share(v);
@@ -185,7 +185,6 @@ P.fix = function (z) {
       var v = bs.map(function (b) { var l = self.lk(x.c, b, null, 'L900'); return self.cur(x.c, b) + l.rx + pattern(l, 'L900', x.c.az, Math.min(self.tlt(x.c), 3)) - self.raw(x.c, b); });
       opts.push({ kind: 'band', cost: 2, c: x.c, share: share(v), med: med(v), harm: 0 });
     }
-    var h = self.hgt(x.c); if (h <= 42) { var u = self.tune(x.c, bs, h + 10); if (u) { u.kind = 'raise'; u.cost = 3; u.h0 = h; opts.push(u); } }
   });
   opts.sort(function (a, b) { return (b.share - b.harm - b.cost * 0.06) - (a.share - a.harm - a.cost * 0.06); });
   var good = opts.filter(function (x) { return x.share >= 0.7 && x.harm <= 0.1; }).sort(function (a, b) { return a.cost - b.cost || b.share - a.share; });

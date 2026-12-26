@@ -7,18 +7,12 @@ final class MiniMap: NSObject, AVPictureInPictureControllerDelegate, AVPictureIn
     private let layer = AVSampleBufferDisplayLayer()
     private(set) var pip: AVPictureInPictureController?
     private let size = CGSize(width: 720, height: 540)
-    private var tiles: [String: UIImage] = [:], loading = Set<String>(), failed: [String: Date] = [:]
+    private let map = OfflineMap()
     private var info: [String: Any] = [:]
     var onChange: (() -> Void)?
-    private lazy var session: URLSession = {
-        let c = URLSessionConfiguration.default
-        c.httpAdditionalHeaders = ["User-Agent": "DoKiemSong/2.0 (iOS field test app)"]
-        c.urlCache = URLCache(memoryCapacity: 8 << 20, diskCapacity: 200 << 20)
-        c.timeoutIntervalForRequest = 10
-        return URLSession(configuration: c)
-    }()
 
     func setup() {
+        map.onReady = { [weak self] in self?.redraw() }
         view.layer.addSublayer(layer)
         layer.videoGravity = .resizeAspect
         guard AVPictureInPictureController.isPictureInPictureSupported() else { return }
@@ -36,7 +30,8 @@ final class MiniMap: NSObject, AVPictureInPictureControllerDelegate, AVPictureIn
     }
 
     /// Chỉ vẽ khi có người xem: cửa sổ nổi đang bật hoặc bảng Đo tự động đang mở.
-    func update(_ b: [String: Any]) { info = b; if view.window != nil || pip?.isPictureInPictureActive == true { render() } }
+    func update(_ b: [String: Any]) { info = b; redraw() }
+    private func redraw() { if view.window != nil || pip?.isPictureInPictureActive == true { render() } }
 
     private func render() {
         var pb: CVPixelBuffer?
@@ -89,9 +84,10 @@ final class MiniMap: NSObject, AVPictureInPictureControllerDelegate, AVPictureIn
             c.saveGState(); c.clip(to: area)
             for x in Int(floor((o.x) / 256))...Int(floor((o.x + size.width) / 256)) {
                 for y in Int(floor((o.y + head) / 256))...Int(floor((o.y + size.height) / 256)) {
-                    tile(z, x, y)?.draw(in: CGRect(x: CGFloat(x) * 256 - o.x, y: CGFloat(y) * 256 - o.y, width: 256, height: 256))
+                    map.tile(z, x, y)?.draw(in: CGRect(x: CGFloat(x) * 256 - o.x, y: CGFloat(y) * 256 - o.y, width: 256, height: 256))
                 }
             }
+            places(z, o, area)
             let pa = CGPoint(x: a.x - o.x, y: a.y - o.y)
             if let w = b {
                 let pb = CGPoint(x: w.x - o.x, y: w.y - o.y)
@@ -105,7 +101,7 @@ final class MiniMap: NSObject, AVPictureInPictureControllerDelegate, AVPictureIn
             }
             dot(pa, 14, UIColor(red: 0.04, green: 0.36, blue: 0.67, alpha: 1))
             c.restoreGState()
-            text("© OpenStreetMap", CGPoint(x: size.width - 190, y: size.height - 30), .systemFont(ofSize: 20), .darkGray, width: 186)
+            text("© OSM, Overture", CGPoint(x: size.width - 190, y: size.height - 30), .systemFont(ofSize: 20), .darkGray, width: 186)
         } else { text("Đang chờ GPS", CGPoint(x: 24, y: head + 24), .systemFont(ofSize: 34, weight: .semibold), .darkGray, width: 600) }
         UIColor.white.setFill(); c.fill(CGRect(x: 0, y: 0, width: size.width, height: head))
         col.setFill(); UIBezierPath(roundedRect: CGRect(x: 14, y: 14, width: 150, height: 104), cornerRadius: 16).fill()
@@ -117,26 +113,25 @@ final class MiniMap: NSObject, AVPictureInPictureControllerDelegate, AVPictureIn
         beat.toggle(); if beat { UIColor(red: 0.83, green: 0.13, blue: 0.16, alpha: 1).setFill(); UIBezierPath(ovalIn: CGRect(x: size.width - 26, y: 100, width: 16, height: 16)).fill() }
         text(info["note"] as? String ?? "", CGPoint(x: 182, y: 90), .systemFont(ofSize: 25), UIColor(red: 0.54, green: 0.24, blue: 0, alpha: 1), width: size.width - 216)
     }
+    /// Địa danh, thành phố trước rồi tới xã, thôn; tên nào đè lên tên đã ghi thì bỏ.
+    private func places(_ z: Int, _ o: CGPoint, _ area: CGRect) {
+        let n = 256 * pow(2, Double(z)), from = [5, 9, 11, 12, 13], f = UIFont.systemFont(ofSize: 24, weight: .semibold)
+        var used: [CGRect] = []
+        for l in map.labels where z >= from[min(max(l.rank, 0), 4)] {
+            let p = CGPoint(x: l.x * n - o.x, y: l.y * n - o.y); guard area.contains(p), used.count < 14 else { continue }
+            let s = (l.name as NSString).size(withAttributes: [.font: f]), r = CGRect(x: p.x - s.width / 2, y: p.y - s.height / 2, width: s.width, height: s.height)
+            if used.contains(where: { $0.insetBy(dx: -10, dy: -8).intersects(r) }) { continue }
+            used.append(r)
+            for (k, w) in [(UIColor.white, 16), (l.rank == 2 ? UIColor(red: 0.42, green: 0.29, blue: 0.53, alpha: 1) : UIColor(white: 0.2, alpha: 1), 0)] as [(UIColor, CGFloat)] {
+                (l.name as NSString).draw(at: r.origin, withAttributes: w > 0 ? [.font: f, .strokeColor: k, .strokeWidth: w] : [.font: f, .foregroundColor: k])
+            }
+        }
+    }
     private var beat = false
     private func dot(_ p: CGPoint, _ r: CGFloat, _ k: UIColor) {
         UIColor.white.setFill(); UIBezierPath(arcCenter: p, radius: r + 4, startAngle: 0, endAngle: 7, clockwise: true).fill()
         k.setFill(); UIBezierPath(arcCenter: p, radius: r, startAngle: 0, endAngle: 7, clockwise: true).fill()
     }
-    private func tile(_ z: Int, _ x: Int, _ y: Int) -> UIImage? {
-        let k = "\(z)/\(x)/\(y)"
-        if let t = tiles[k] { return t }
-        if loading.contains(k) || -(failed[k]?.timeIntervalSinceNow ?? -999) < 20 { return nil }
-        loading.insert(k)
-        session.dataTask(with: URL(string: "https://tile.openstreetmap.org/\(k).png")!) { d, r, _ in
-            let i = (r as? HTTPURLResponse)?.statusCode == 200 ? d.flatMap(UIImage.init) : nil
-            DispatchQueue.main.async {
-                self.loading.remove(k)
-                if let i = i { if self.tiles.count > 60 { self.tiles.removeAll() }; self.tiles[k] = i } else { self.failed[k] = Date() }
-            }
-        }.resume()
-        return nil
-    }
-
     func pictureInPictureController(_ p: AVPictureInPictureController, setPlaying playing: Bool) { }
     func pictureInPictureControllerTimeRangeForPlayback(_ p: AVPictureInPictureController) -> CMTimeRange { CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity) }
     func pictureInPictureControllerIsPlaybackPaused(_ p: AVPictureInPictureController) -> Bool { false }

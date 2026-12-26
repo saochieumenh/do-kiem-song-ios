@@ -2,7 +2,8 @@
 'use strict';
 var C = window.Core, Trail = window.Trail, N = window.Native, $ = function (i) { return document.getElementById(i); }, E = C.esc;
 var S = { index: null, cells: [], sites: [], counts: {}, last: null, trail: [], hist: [], target: null, rec: null, viewLog: null, lastCell: null, fitted: false };
-var P = load('prefs', { nb: true, follow: true, sub: -1, period: 2, tile: 'osm', url: '', awake: true, show: { '3G': false, '4G': true, '5G': true } });
+var P = load('prefs', { nb: true, follow: true, sub: -1, period: 2, tile: 'none', url: '', awake: true, show: { '3G': false, '4G': true, '5G': true } });
+if (P.v !== 2) { P.v = 2; if (P.tile === 'osm') P.tile = 'none'; }      // từ bản này, bản đồ cả nước có sẵn trong máy là mặc định
 var SRC = load('src', {});
 function load(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); for (var a in v) d[a] = v[a]; } catch (e) { } return d; }
 function save() { localStorage.setItem('prefs', JSON.stringify(P)); localStorage.setItem('src', JSON.stringify(SRC)); }
@@ -37,7 +38,6 @@ function setTiles() {
   tiles.addTo(map);
 }
 function readFile(p) { return N.readFile ? N.readFile(p) : fetch('/' + p).then(function (r) { if (!r.ok) throw new Error('Không đọc được dữ liệu'); return r.text(); }); }
-fetch('map.bin').then(function (r) { return r.arrayBuffer(); }).then(function (b) { base.setData(b); names.setData(base.d); }).catch(function () { toast('Không đọc được bản đồ trong máy'); });
 var RAD = { 'U900': 1.25, 'L700': 1.3, 'L900': 1.2, 'NR700': 1.35, 'L1800': 0.95, 'L2100': 0.75, 'U2100': 0.8, 'NR3700': 0.6 };
 var COL = { '3G': '#8a5a00', '4G': '#0b5cab', '5G': '#7a2fb5' };
 function sectorPts(c, r) {
@@ -327,8 +327,8 @@ function renderSet() {
   h += '<h2>Đo</h2><div class="box"><div class="f"' + (N.manual ? ' hidden' : '') + '><span>SIM để đo</span><select id="sm"><option value="-1">SIM dùng dữ liệu</option>' + (S.sims || []).map(function (s) { return '<option value="' + s.id + '"' + (P.sub === s.id ? ' selected' : '') + '>SIM ' + (s.slot + 1) + ' ' + E(s.name) + '</option>'; }).join('') + '</select></div>' +
     '<div class="f"><span>Chu kỳ lấy mẫu</span><select id="pr">' + [1, 2, 3, 5, 10].map(function (n) { return '<option value="' + n + '"' + (P.period === n ? ' selected' : '') + '>' + n + ' giây</option>'; }).join('') + '</select></div>' +
     '<label class="f"><span>Giữ màn hình sáng</span><input type="checkbox" id="aw"' + (P.awake ? ' checked' : '') + '></label></div>';
-  h += '<h2>Bản đồ nền</h2><div class="box"><div class="f"><span>Nguồn</span><select id="tl">' + [['osm', 'Trực tuyến (OpenStreetMap)'], ['none', 'Bản đồ trong máy'], ['url', 'Địa chỉ khác']].map(function (o) { return '<option value="' + o[0] + '"' + (P.tile === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
-    (P.tile === 'url' ? '<div class="f"><input type="text" id="tu" placeholder="https://.../{z}/{x}/{y}.png" value="' + E(P.url) + '"></div>' : '') + '<p class="sub">Khi mất mạng, app tự dùng bản đồ đường sá, sông hồ và địa danh có sẵn trong máy cho vùng Gia Lai và Bình Định cũ.</p></div>';
+  h += '<h2>Bản đồ nền</h2><div class="box"><div class="f"><span>Nguồn</span><select id="tl">' + [['none', 'Việt Nam, có sẵn trong máy'], ['osm', 'Trực tuyến (OpenStreetMap)'], ['url', 'Địa chỉ khác']].map(function (o) { return '<option value="' + o[0] + '"' + (P.tile === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+    (P.tile === 'url' ? '<div class="f"><input type="text" id="tu" placeholder="https://.../{z}/{x}/{y}.png" value="' + E(P.url) + '"></div>' : '') + '<p class="sub">Bản đồ có sẵn gồm đường sá, sông hồ, ranh giới xã và địa danh cả nước, không cần mạng. Nếu chọn trực tuyến, chỗ nào chưa tải được thì app tự hiện bản đồ có sẵn.</p></div>';
   h += '<p class="sub">Đo Kiểm Sóng ' + E(N.version()) + '. Dữ liệu trạm và dữ liệu đo chỉ nằm trong máy này. Bản đồ © OpenStreetMap contributors, Overture Maps. Độ cao © Copernicus DEM (ESA). Dân cư © Meta và CIESIN.</p>';
   $('set').innerHTML = h;
   $('set').querySelectorAll('[data-t]').forEach(function (e) { e.onchange = function () { P.show[e.dataset.t] = e.checked; save(); drawSites(); }; });

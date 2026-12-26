@@ -7,3 +7,11 @@ Payload/
 de-xuat.json
 kq/
 kq.tgz
+# Bản đồ cả nước (57 MB) được ghép vào lúc làm file cài; ở đây chỉ giữ mảnh dùng cho bài thử
+www/bd/1/*
+www/bd/2/*
+!www/bd/1/204_117.bin
+!www/bd/2/1638_943.bin
+!www/bd/2/1638_942.bin
+!www/bd/2/1637_943.bin
+!www/bd/2/1637_942.bin
