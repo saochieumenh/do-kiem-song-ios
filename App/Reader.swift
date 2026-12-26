@@ -21,7 +21,8 @@ final class Reader {
             c.receive(minimumIncompleteLength: 4, maximumLength: 4) { d, _, _, _ in
                 guard let d = d, d.count == 4 else { c.cancel(); return }
                 let n = d.reduce(0) { $0 << 8 | Int($1) }
-                guard n > 0, n < 5_000_000 else { c.cancel(); return }
+                if n == 0 { c.cancel(); DispatchQueue.main.async { Engine.shared.sameScreen() }; return }
+                guard n < 5_000_000 else { c.cancel(); return }
                 c.receive(minimumIncompleteLength: n, maximumLength: n) { d, _, _, _ in
                     c.cancel()
                     guard let d = d, d.count == n, !self.working else { return }

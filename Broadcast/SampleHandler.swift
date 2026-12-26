@@ -11,6 +11,7 @@ class SampleHandler: RPBroadcastSampleHandler {
     private var last = Date.distantPast
     private var busy = false          // chỉ dùng trên queue
     private var misses = 0
+    private var sent = Data(), same = 0   // ảnh app đã nhận gần nhất, chỉ dùng trên queue
 
     override func processSampleBuffer(_ sb: CMSampleBuffer, with type: RPSampleBufferType) {
         guard type == .video, Date().timeIntervalSince(last) >= 2, let px = CMSampleBufferGetImageBuffer(sb) else { return }
@@ -30,12 +31,15 @@ class SampleHandler: RPBroadcastSampleHandler {
     private func send(_ jpg: Data) {
         if busy { return }
         busy = true
+        // Màn hình không đổi thì chỉ báo "như cũ" để app khỏi đọc chữ lại, đỡ nóng máy; cứ 10 lần gửi lại ảnh một lần
+        let again = jpg == sent && same < 9, body = again ? Data() : jpg
         let c = NWConnection(host: "127.0.0.1", port: 47811, using: .tcp)
         var done = false
         func finish(_ ok: Bool) {
             if done { return }
             done = true; busy = false; c.cancel()
             misses = ok ? 0 : misses + 1
+            if ok { same = again ? same + 1 : 0; sent = jpg } else { sent = Data() }
             if misses >= 30 {        // app chính đã đóng khoảng 1 phút
                 misses = 0
                 finishBroadcastWithError(NSError(domain: "DoKiemSong", code: 1, userInfo: [NSLocalizedDescriptionKey: "App Đo Kiểm Sóng đã đóng. Hãy mở lại app rồi bắt đầu đo."]))
@@ -44,8 +48,8 @@ class SampleHandler: RPBroadcastSampleHandler {
         c.stateUpdateHandler = { s in
             switch s {
             case .ready:
-                var n = UInt32(jpg.count).bigEndian
-                c.send(content: Data(bytes: &n, count: 4) + jpg, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { finish($0 == nil) })
+                var n = UInt32(body.count).bigEndian
+                c.send(content: Data(bytes: &n, count: 4) + body, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { finish($0 == nil) })
             case .failed, .waiting: finish(false)
             default: break
             }

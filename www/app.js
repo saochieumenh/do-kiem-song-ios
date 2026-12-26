@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-var C = window.Core, N = window.Native, $ = function (i) { return document.getElementById(i); }, E = C.esc;
+var C = window.Core, Trail = window.Trail, N = window.Native, $ = function (i) { return document.getElementById(i); }, E = C.esc;
 var S = { index: null, cells: [], sites: [], counts: {}, last: null, trail: [], hist: [], target: null, rec: null, viewLog: null, lastCell: null, fitted: false };
 var P = load('prefs', { nb: true, follow: true, sub: -1, period: 2, tile: 'osm', url: '', awake: true, show: { '3G': false, '4G': true, '5G': true } });
 var SRC = load('src', {});
@@ -18,8 +18,10 @@ map.attributionControl.setPrefix(false);
 var canvas = L.canvas({ padding: 0.3 }), svg;
 map.createPane('live').style.zIndex = 450;           // đường nối nằm trên lớp trạm, không chặn thao tác bấm vào trạm
 map.getPane('live').style.pointerEvents = 'none';
-svg = L.svg({ padding: 1, pane: 'live' });
-var gSites = L.layerGroup().addTo(map), gTrail = L.layerGroup().addTo(map), gLine = L.layerGroup().addTo(map), gMe = L.layerGroup().addTo(map);
+svg = L.svg({ padding: 0.3, pane: 'live' });
+var gSites = L.layerGroup().addTo(map), gLine = L.layerGroup().addTo(map), gMe = L.layerGroup().addTo(map);
+map.createPane('trail').style.zIndex = 420; map.getPane('trail').style.pointerEvents = 'none';
+var trail = new Trail().addTo(map);
 map.createPane('labels').style.zIndex = 250; map.getPane('labels').style.pointerEvents = 'none';
 var tiles = null, base = new BaseMap().addTo(map), names = new BaseLabels();
 /* Bản đồ trong máy luôn nằm dưới; bản đồ trực tuyến phủ lên trên khi có mạng. */
@@ -52,26 +54,29 @@ function buildSites() {
   });
   S.sites = Object.keys(m).map(function (k) { return m[k]; });
 }
-function drawSites() {
+var drawn = null;                 // vùng và mức phóng đã vẽ trạm: kéo bản đồ trong vùng này thì không vẽ lại
+function drawSites(moved) {
+  var z = map.getZoom(); if (moved && drawn && drawn.z === z && drawn.b.contains(map.getBounds())) return;
   gSites.clearLayers();
-  var z = map.getZoom(), b = map.getBounds().pad(0.15), r = baseR(), n = 0;
+  var b = map.getBounds().pad(0.4), r = baseR(), n = 0; drawn = { z: z, b: b };
   var vis = S.sites.filter(function (s) { return b.contains([s.lat, s.lon]) && s.cells.some(function (c) { return P.show[c.tech]; }); });
   vis.forEach(function (s) {
     if (z >= 13) {
       var seen = {};
       s.cells.filter(function (c) { return P.show[c.tech]; }).sort(function (a, b) { return (RAD[b.band] || 1) - (RAD[a.band] || 1); }).forEach(function (c) {
         var q = c.band + '|' + c.az; if (c.az == null || seen[q]) return; seen[q] = 1;
-        L.polygon(sectorPts(c, r * (RAD[c.band] || 1)), { renderer: canvas, color: COL[c.tech], weight: 1.2, fillColor: COL[c.tech], fillOpacity: 0.1 }).on('click', function (e) { L.DomEvent.stop(e); siteSheet(s); }).addTo(gSites);
+        L.polygon(sectorPts(c, r * (RAD[c.band] || 1)), { renderer: canvas, color: COL[c.tech], weight: 1.2, fillColor: COL[c.tech], fillOpacity: 0.1 }).on('click', function (e) { L.DomEvent.stop(e); tap(e) || siteSheet(s); }).addTo(gSites);
       });
     }
-    var dot = L.circleMarker([s.lat, s.lon], { renderer: canvas, radius: z >= 13 ? 4 : z >= 11 ? 3 : 2, color: '#fff', weight: z >= 11 ? 1 : 0, fillColor: '#14212e', fillOpacity: 0.9 }).on('click', function (e) { L.DomEvent.stop(e); siteSheet(s); }).addTo(gSites);
+    var dot = L.circleMarker([s.lat, s.lon], { renderer: canvas, radius: z >= 13 ? 4 : z >= 11 ? 3 : 2, color: '#fff', weight: z >= 11 ? 1 : 0, fillColor: '#14212e', fillOpacity: 0.9 }).on('click', function (e) { L.DomEvent.stop(e); tap(e) || siteSheet(s); }).addTo(gSites);
     if (z >= 14 && n++ < 60) dot.bindTooltip(E(shortName(s.cells[0])), { permanent: true, direction: 'bottom', offset: [0, 4], className: 'sn' });
   });
 }
 function shortName(c) { return c.name.replace(/^[345]G[-_]/i, '').replace(/[-_][A-Z]{3}$/, '').replace(/[A-Z]\d\d$/, ''); }
-map.on('moveend zoomend', drawSites);
+map.on('moveend', function () { drawSites(true); });
 map.on('dragstart', function () { P.follow = false; $('bMe').classList.remove('on'); });
-map.on('click', function () { closeSheet(); });
+function tap(e) { var p = trail.hit(e.containerPoint); if (p) pointSheet(p.a || C.analyze(JSON.parse(p.s), S.index, true)); return !!p; }
+map.on('click', function (e) { tap(e) || closeSheet(); });
 
 function drawLink(pos, m, g, lvl, tag, thin) {
   var c = m.cell, col = C.levelOf(lvl).color, a = [pos.lat, pos.lon], b = [c.lat, c.lon];
@@ -85,9 +90,13 @@ function drawLink(pos, m, g, lvl, tag, thin) {
   var t = L.tooltip({ permanent: true, direction: 'center', className: 'lb' }).setLatLng([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]).setContent(E((tag ? tag + ' · ' : '') + km(g.d) + ' · ' + v(lvl, ' dBm')));
   t.addTo(gLine); t.getElement().style.borderColor = col;
 }
+var liveKey = '';
 function drawLive() {
-  gLine.clearLayers(); gMe.clearLayers();
-  var a = S.last, pos = a && a.pos; if (!pos) return;
+  var a = S.last, pos = a && a.pos, id = function (m, c) { return m && m.cell ? m.cell.name + m.cell.lat + m.siteOnly + (c ? c.lvl : '') : ''; };
+  // Đứng yên và số đo không đổi thì giữ nguyên hình đang vẽ
+  var key = !pos ? '' : [pos.lat.toFixed(5), pos.lon.toFixed(5), Math.round(pos.acc || 0), map.getZoom(), id(a.m, a.main), id(a.nrm, a.nr), P.nb && a.neigh.map(function (x) { return id(x.m); }), S.target && S.target.lat + ',' + S.target.lon].join('|');
+  if (key && key === liveKey) return; liveKey = key;
+  gLine.clearLayers(); gMe.clearLayers(); if (!pos) return;
   var ll = [pos.lat, pos.lon];
   if (P.nb && a.neigh) {
     var done = {}, n = 0;
@@ -100,10 +109,10 @@ function drawLive() {
   if (pos.acc) L.circle(ll, { renderer: svg, radius: pos.acc, color: '#0b5cab', weight: 1, fillOpacity: 0.08, interactive: false }).addTo(gMe);
   L.circleMarker(ll, { renderer: svg, radius: 8, color: '#fff', weight: 3, fillColor: '#0b5cab', fillOpacity: 1, interactive: false }).addTo(gMe);
 }
-function dotAt(a, layer) {
-  var p = a.pos; if (!p) return;
-  L.circleMarker([p.lat, p.lon], { renderer: canvas, radius: 5, color: '#fff', weight: 0.8, fillColor: a.main ? C.levelOf(a.main.lvl).color : '#14212e', fillOpacity: 1 })
-    .on('click', function (e) { L.DomEvent.stop(e); pointSheet(a); }).addTo(layer);
+/* Một điểm trên vết đo. Log đọc lại chỉ giữ dòng gốc (s), khi bấm vào điểm mới phân tích để đỡ tốn bộ nhớ. */
+function pointOf(a, line) {
+  var p = a.pos, k = a.m && a.m.cell; if (!p) return null;
+  return { lat: p.lat, lon: p.lon, i: a.main ? C.levelOf(a.main.lvl).idx : -2, to: k ? [k.lat, k.lon] : null, s: line, a: line ? null : a };
 }
 function fit() {
   var a = S.last; if (!a || !a.pos) { toast('Chưa có vị trí GPS'); return; }
@@ -118,7 +127,7 @@ window.onSample = function (raw) {
   var a = C.analyze(raw, S.index), first = !S.last || !S.last.pos; S.last = a;
   S.hist.push({ t: a.t, v: a.main ? a.main.lvl : null, n: a.nr ? a.nr.lvl : null }); while (S.hist.length && S.hist[0].t < a.t - 180000) S.hist.shift();
   var id = a.main ? a.main.r + C.idText(a.main) : null;
-  if (S.rec && !S.viewLog) { var rn = raw.recN == null ? S.rec.n + 1 : raw.recN; if (rn > S.rec.n) dotAt(a, gTrail); S.rec.n = rn; }
+  if (S.rec && !S.viewLog) { var rn = raw.recN == null ? S.rec.n + 1 : raw.recN; if (S.rec.sync) S.rec.miss = true; else if (rn > S.rec.n) { trail.add(pointOf(a)); S.rec.drawn++; } S.rec.n = rn; }
   drawLive();
   if (a.pos) {
     if (first && !S.viewLog) fit();
@@ -170,7 +179,7 @@ window.onStatus = function (s) {
   w.hidden = !t; w.innerHTML = t ? E(t) + '<button>' + b + '</button>' : '';
   if (t) w.querySelector('button').onclick = function () { N.fixStatus(); };
   S.sims = s.sims || []; if ($('p-set').classList.contains('on')) renderSet();
-  if (!!s.rec !== !!S.rec) S.rec = s.rec ? { name: s.rec, n: s.recN || 0, t: s.recT || Date.now() } : null;
+  if (!!s.rec !== !!S.rec) S.rec = s.rec ? { name: s.rec, n: s.recN || 0, t: s.recT || Date.now(), drawn: 0 } : null;
   renderRec();
 };
 
@@ -246,16 +255,36 @@ function renderRec() {
   b.querySelector('span').textContent = t;
 }
 $('bRec').onclick = function () {
-  if (S.viewLog) { S.viewLog = null; gTrail.clearLayers(); closeSheet(); renderRec(); if (S.rec) replayRec(); return; }
+  if (S.viewLog) { S.viewLog = null; trail.clear(); closeSheet(); renderRec(); if (S.rec) { S.rec.drawn = 0; replayRec(); } return; }
+  if (S.rec && Date.now() - S.rec.t < 1500) return;      // chạm hai lần liền: dịch vụ ghi chưa kịp chạy
   if (S.rec) { N.stopLog(); S.rec = null; toast('Đã lưu log. Xem và xuất ở mục Nhật ký.'); }
-  else { gTrail.clearLayers(); var n = N.startLog(); if (!n) { toast('Chưa ghi được log. Kiểm tra quyền Vị trí.'); return; } S.rec = { name: n, n: 0, t: Date.now() }; toast('Đang ghi. ' + (N.manual && !N.auto ? 'Hãy giữ màn hình sáng trong lúc ghi.' : N.auto ? 'Bấm Đo tự động rồi mở Field Test để ghi liên tục.' : 'Có thể tắt màn hình, app vẫn đo.')); }
+  else { trail.clear(); var n = N.startLog(); if (!n) { toast('Chưa ghi được log. Kiểm tra quyền Vị trí.'); return; } S.rec = { name: n, n: 0, t: Date.now(), drawn: 0 }; toast('Đang ghi. ' + (N.manual && !N.auto ? 'Hãy giữ màn hình sáng trong lúc ghi.' : N.auto ? 'Bấm Đo tự động rồi mở Field Test để ghi liên tục.' : 'Có thể tắt màn hình, app vẫn đo.')); }
   renderRec();
 };
-function readLog(name) {
+/* Đọc log theo từng đợt ngắn để giao diện không bị đứng. from: bỏ qua số dòng đã đọc lần trước. */
+function readLog(name, from) {
   return readFile('log/' + encodeURIComponent(name)).then(function (t) {
-    var o = []; t.split('\n').forEach(function (l) { if (!l) return; try { o.push(C.analyze(JSON.parse(l), S.index)); } catch (e) { /* dòng cuối có thể bị cắt nếu máy tắt nguồn */ } }); return o; });
+    var l = t.split('\n'), o = [], i = from || 0, n = l.length - 1;       // dòng cuối rỗng, hoặc bị cắt nếu máy tắt nguồn
+    if (n - i > 4000) toast('Đang đọc log ' + n + ' điểm');
+    return new Promise(function (ok) {
+      (function run() {
+        var end = performance.now() + 40;
+        while (i < n && performance.now() < end) { var s = l[i++]; if (s) try { var a = C.analyze(JSON.parse(s), S.index, true); a.line = s; o.push(a); } catch (e) { /* dòng hỏng */ } }
+        if (i < n) setTimeout(run, 0); else { o.lines = n; ok(o); }
+      })();
+    });
+  });
 }
-function replayRec() { var n = S.rec.name; readLog(n).then(function (l) { if (!S.rec || S.rec.name !== n || S.viewLog) return; gTrail.clearLayers(); S.rec.n = l.length; l.forEach(function (a) { dotAt(a, gTrail); }); renderRec(); }, function () { }); }
+/* Vẽ bù những điểm ghi trong lúc app ở nền; chỉ đọc phần log chưa vẽ. */
+function replayRec() {
+  var r = S.rec; if (r.sync) return; r.sync = true; r.miss = false;
+  readLog(r.name, r.drawn).then(function (l) {
+    r.sync = false; if (S.rec !== r || S.viewLog) return;
+    if (!r.drawn) trail.clear();
+    trail.addAll(l.map(function (a) { return pointOf(a, a.line); })); r.drawn = l.lines; r.n = Math.max(r.n, l.lines); renderRec();
+    if (r.miss) replayRec();
+  }, function () { r.sync = false; });
+}
 window.onResumeApp = function () { if (S.rec && S.index) replayRec(); };
 function renderLogs() {
   var l = JSON.parse(N.listLogs()), o = $('logs'); o.innerHTML = l.length ? '' : '<p class="sub">Chưa có log nào. Bấm Ghi log ở màn hình Bản đồ để bắt đầu.</p>';
@@ -271,9 +300,7 @@ function renderLogs() {
     var b = d.querySelectorAll('button'), base = f.name.replace(/\.jsonl$/, '');
     var go = function (fn) { return function () { readLog(f.name).then(function (x) { if (!x.length) throw new Error('Log chưa có mẫu đo nào'); d.querySelector('.sum').innerHTML = sumHtml(x); fn(x); }).catch(function (e) { toast(e.message); }); }; };
     b[0].onclick = go(function (x) {
-      S.viewLog = f.name; gTrail.clearLayers();
-      x.forEach(function (a) { var k = a.m && a.m.cell; if (a.pos && k) L.polyline([[a.pos.lat, a.pos.lon], [k.lat, k.lon]], { renderer: canvas, color: C.levelOf(a.main.lvl).color, weight: 1.5, opacity: 0.6, interactive: false }).addTo(gTrail); });
-      x.forEach(function (a) { dotAt(a, gTrail); }); page('map'); renderRec();
+      S.viewLog = f.name; trail.clear(); trail.lines = true; trail.addAll(x.map(function (a) { return pointOf(a, a.line); })); page('map'); renderRec();
       var pts = x.filter(function (a) { return a.pos; }).map(function (a) { return [a.pos.lat, a.pos.lon]; }); if (pts.length) map.fitBounds(pts, { paddingTopLeft: [40, 170], paddingBottomRight: [70, 90], maxZoom: 17 }); else toast('Log này không có toạ độ GPS');
     });
     b[1].onclick = go(function (x) { N.save(base + '.kmz', C.toKml(x, base)); });

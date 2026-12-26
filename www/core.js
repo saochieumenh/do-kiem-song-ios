@@ -41,20 +41,20 @@ function parseCel(text) {
     }
   }
   if (h < 0 || !tech) throw new Error('Không đúng định dạng .CEL 3G, 4G hoặc 5G');
+  // Vị trí từng cột chỉ tính một lần: file có gần chục nghìn dòng
+  var col = function () { return [].filter.call(arguments, function (n) { return n in idx; }).map(function (n) { return idx[n]; }); };
+  var K = { name: col('CELL'), lat: col('LAT'), lon: col('LON'), arfcn: col('EARFCN_DL', 'UARFCN', 'NRARFCN'), ssb: col('SSB'), node: col('ENODE_B', 'GNB_ID'), ci: col('CI', 'C-ID'), lac: col('TAC', 'LAC'), pci: col('PCI', 'SC'),
+    az: col('ANT_DIRECTION'), bw: col('ANT_BEAM_WIDTH'), ant: col('ANTENNATYPE'), h: col('ANTENNAHIGH', 'ANT_HEIGHT'), tilt: col('ANT_TILT'), type: col('CELL_TYPE'), csht: col('MA CSHT'), site: col('TEN CSHT') };
+  var f, g = function (k) { for (var a = 0; a < k.length; a++) { var q = f[k[a]]; if (q != null && (q = q.trim()) !== '') return q; } return ''; };
   var cells = [], skipped = 0;
   for (i = h + 1; i < lines.length; i++) {
     if (!lines[i].trim()) continue;
-    var f = lines[i].split('\t');
-    var g = function () { for (var a = 0; a < arguments.length; a++) { var k = idx[arguments[a]]; if (k != null && f[k] != null && f[k].trim() !== '') return f[k].trim(); } return ''; };
-    var lat = num(g('LAT')), lon = num(g('LON'));
+    f = lines[i].split('\t');
+    var lat = num(g(K.lat)), lon = num(g(K.lon));
     if (lat == null || lon == null || Math.abs(lat) > 90 || Math.abs(lon) > 180 || (!lat && !lon)) { skipped++; continue; }
     var c = {
-      tech: tech, name: g('CELL'), lat: lat, lon: lon,
-      arfcn: num(g('EARFCN_DL', 'UARFCN', 'NRARFCN')), ssb: num(g('SSB')),
-      node: num(g('ENODE_B', 'GNB_ID')), ci: num(g('CI', 'C-ID')), lac: num(g('TAC', 'LAC')),
-      pci: num(g('PCI', 'SC')), az: num(g('ANT_DIRECTION')), bw: num(g('ANT_BEAM_WIDTH')) || 60,
-      ant: g('ANTENNATYPE'), h: num(g('ANTENNAHIGH', 'ANT_HEIGHT')), tilt: num(g('ANT_TILT')),
-      type: g('CELL_TYPE'), csht: g('MA CSHT'), site: g('TEN CSHT')
+      tech: tech, name: g(K.name), lat: lat, lon: lon, arfcn: num(g(K.arfcn)), ssb: num(g(K.ssb)), node: num(g(K.node)), ci: num(g(K.ci)), lac: num(g(K.lac)),
+      pci: num(g(K.pci)), az: num(g(K.az)), bw: num(g(K.bw)) || 60, ant: g(K.ant), h: num(g(K.h)), tilt: num(g(K.tilt)), type: g(K.type), csht: g(K.csht), site: g(K.site)
     };
     c.band = bandOf(tech, c.arfcn) || bandOf(tech, c.ssb);
     cells.push(c);
@@ -170,7 +170,8 @@ function geometry(pos, c) {
 }
 
 /* ---------- Phân tích một mẫu đo thô từ máy ---------- */
-function analyze(s, index) {
+/* lite: bỏ qua cell lân cận, dùng khi đọc lại log dài vì phần xuất và tổng hợp không cần tới. */
+function analyze(s, index, lite) {
   var pos = s.loc || null, op = s.net && s.net.op || null, home = !op || op === HOME_PLMN;
   var cells = (s.cells || []).map(function (c) {
     var o = {}; for (var k in c) o[k] = c[k];
@@ -199,12 +200,14 @@ function analyze(s, index) {
     if (nr && sig.NR) { if (nr.lvl == null) nr.lvl = nr.rsrp = sig.NR.rsrp; if (nr.rsrq == null) nr.rsrq = sig.NR.rsrq; if (nr.snr == null) nr.snr = sig.NR.snr; }
     if (nr) { out.nr = nr; out.nrm = index.match(nr, pos, out.m, home); out.nrg = geometry(pos, out.nrm.cell); }
   }
-  cells.forEach(function (c) {
+  if (!lite) cells.forEach(function (c) {
     if (c === main || c === out.nr || !opOk(c) || (c.reg && c.st !== 2)) return;
     var m = index.match(c, pos, out.m, home);
     out.neigh.push({ c: c, m: m, g: geometry(pos, m.cell) });
   });
   out.neigh.sort(function (a, b) { return (b.c.lvl == null ? -999 : b.c.lvl) - (a.c.lvl == null ? -999 : a.c.lvl); });
+  // Số đo của modem hoặc của màn hình Field Test đã cũ bao nhiêu giây khi ghi
+  out.age = s.ft ? Math.max(0, Math.round((s.t - s.ft) / 1000)) : main && main.age != null ? main.age : null;
   return out;
 }
 
@@ -218,7 +221,7 @@ function idText(m) {
   return String(m.ci);
 }
 var CSV_COLS = ['Thời gian', 'Vĩ độ', 'Kinh độ', 'Sai số GPS (m)', 'Tốc độ (km/h)', 'Mạng', 'PLMN', 'Băng tần', 'ARFCN', 'PCI/PSC', 'eNB-CI/CI', 'TAC/LAC',
-  'RSRP/RSCP (dBm)', 'RSRQ/EcNo (dB)', 'SINR (dB)', 'TA', 'Tên cell', 'Mã CSHT', 'Tên CSHT', 'Cách tra', 'Khoảng cách (m)', 'Lệch hướng anten (°)', 'Sai lệch cellfile',
+  'RSRP/RSCP (dBm)', 'RSRQ/EcNo (dB)', 'SINR (dB)', 'TA', 'Tên cell', 'Mã CSHT', 'Tên CSHT', 'Cách tra', 'Khoảng cách (m)', 'Lệch hướng anten (°)', 'Sai lệch cellfile', 'Số đo cũ (giây)',
   '5G PCI', '5G ARFCN', '5G SS-RSRP', '5G SINR', '5G tên cell', '5G khoảng cách (m)'];
 function csvQ(v) {
   if (v == null) return '';
@@ -233,7 +236,7 @@ function toCsv(list) {
     var p = a.pos || {}, c = a.main || {}, m = a.m || {}, k = m.cell || {}, n = a.nr || {}, nk = a.nrm && a.nrm.cell || {};
     rows.push([stamp(a.t), p.lat, p.lon, r1(p.acc), p.spd == null ? null : r1(p.spd * 3.6), c.tech ? c.tech + (a.nr ? '+5G' : '') : 'Mất sóng', c.mcc != null ? c.mcc + '' + c.mnc : null,
       c.band, c.arfcn, c.pci, idText(c), c.tac, c.lvl, c.rsrq, c.snr, c.ta, m.siteOnly ? '' : k.name, k.csht, k.site, m.how || m.reason,
-      a.g ? Math.round(a.g.d) : null, a.g && !m.siteOnly && a.g.off != null ? Math.round(a.g.off) : null, (m.diffs || []).join('; '),
+      a.g ? Math.round(a.g.d) : null, a.g && !m.siteOnly && a.g.off != null ? Math.round(a.g.off) : null, (m.diffs || []).join('; '), a.age,
       n.pci, n.arfcn, n.lvl, n.snr, nk.name, a.nrg ? Math.round(a.nrg.d) : null].map(csvQ).join(','));
   });
   return '\uFEFF' + rows.join('\r\n') + '\r\n';

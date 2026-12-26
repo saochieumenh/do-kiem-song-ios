@@ -71,8 +71,8 @@ window.BaseMap = L.GridLayer.extend({
 
 /* Nhãn địa danh và tên đường: một lớp canvas vẽ lại sau mỗi lần di chuyển, tự bỏ nhãn đè nhau. */
 window.BaseLabels = L.Layer.extend({
-  onAdd: function (m) { this._map = m; this.c = L.DomUtil.create('canvas', 'leaflet-zoom-hide', m.getPane('labels')); m.on('moveend zoomend resize', this.draw, this); this.draw(); },
-  onRemove: function (m) { m.off('moveend zoomend resize', this.draw, this); this.c.remove(); this.c = null; },
+  onAdd: function (m) { this._map = m; this.c = L.DomUtil.create('canvas', 'leaflet-zoom-hide', m.getPane('labels')); m.on('moveend resize', this.draw, this); this.draw(); },
+  onRemove: function (m) { m.off('moveend resize', this.draw, this); this.c.remove(); this.c = null; },
   setData: function (d) { this.d = d; if (this.c) this.draw(); },
   draw: function () {
     var D = this.d, m = this._map; if (!D || !this.c) return;

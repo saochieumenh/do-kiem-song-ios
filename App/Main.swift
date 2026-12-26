@@ -42,11 +42,12 @@ final class MainController: UIViewController, WKUIDelegate, WKNavigationDelegate
             self.mini.update(brief)
             if UIApplication.shared.applicationState == .active { self.run("onSample(\(json))") }
         }
+        engine.onError = { [weak self] s in self?.toast(s) }
         engine.onStatus = { [weak self] in self?.status() }
         engine.start()
         Reader.shared.start()
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            Reader.shared.start(); self?.status(); self?.run("onResumeApp()")
+            Reader.shared.start(); self?.engine.resume(); self?.status(); self?.run("onResumeApp()")
         }
         web.load(URLRequest(url: URL(string: "dks://app/index.html")!))
     }

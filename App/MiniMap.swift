@@ -32,10 +32,11 @@ final class MiniMap: NSObject, AVPictureInPictureControllerDelegate, AVPictureIn
 
     func activate(_ on: Bool) {
         let s = AVAudioSession.sharedInstance()
-        if on { try? s.setCategory(.playback, mode: .moviePlayback, options: .mixWithOthers); try? s.setActive(true) } else { pip?.stopPictureInPicture(); try? s.setActive(false, options: .notifyOthersOnDeactivation) }
+        if on { render(); try? s.setCategory(.playback, mode: .moviePlayback, options: .mixWithOthers); try? s.setActive(true) } else { pip?.stopPictureInPicture(); try? s.setActive(false, options: .notifyOthersOnDeactivation) }
     }
 
-    func update(_ b: [String: Any]) { info = b; render() }
+    /// Chỉ vẽ khi có người xem: cửa sổ nổi đang bật hoặc bảng Đo tự động đang mở.
+    func update(_ b: [String: Any]) { info = b; if view.window != nil || pip?.isPictureInPictureActive == true { render() } }
 
     private func render() {
         var pb: CVPixelBuffer?
@@ -112,8 +113,11 @@ final class MiniMap: NSObject, AVPictureInPictureControllerDelegate, AVPictureIn
         text("dBm", CGPoint(x: 32, y: 80), .systemFont(ofSize: 26), .white, width: 120)
         text(info["title"] as? String ?? "", CGPoint(x: 182, y: 12), .systemFont(ofSize: 36, weight: .bold), .black, width: size.width - 196)
         text(info["sub"] as? String ?? "", CGPoint(x: 182, y: 56), .systemFont(ofSize: 27), .darkGray, width: size.width - 196)
-        text(info["note"] as? String ?? "", CGPoint(x: 182, y: 90), .systemFont(ofSize: 25), UIColor(red: 0.54, green: 0.24, blue: 0, alpha: 1), width: size.width - 196)
+        // Chấm nhấp nháy: báo app còn chạy, và làm màn hình luôn thay đổi để iOS tiếp tục gửi hình
+        beat.toggle(); if beat { UIColor(red: 0.83, green: 0.13, blue: 0.16, alpha: 1).setFill(); UIBezierPath(ovalIn: CGRect(x: size.width - 26, y: 100, width: 16, height: 16)).fill() }
+        text(info["note"] as? String ?? "", CGPoint(x: 182, y: 90), .systemFont(ofSize: 25), UIColor(red: 0.54, green: 0.24, blue: 0, alpha: 1), width: size.width - 216)
     }
+    private var beat = false
     private func dot(_ p: CGPoint, _ r: CGFloat, _ k: UIColor) {
         UIColor.white.setFill(); UIBezierPath(arcCenter: p, radius: r + 4, startAngle: 0, endAngle: 7, clockwise: true).fill()
         k.setFill(); UIBezierPath(arcCenter: p, radius: r, startAngle: 0, endAngle: 7, clockwise: true).fill()

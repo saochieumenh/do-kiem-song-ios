@@ -21,7 +21,9 @@ final class Engine: NSObject, CLLocationManagerDelegate {
     private let lm = CLLocationManager()
     private var loc: CLLocation?
     private var cell: [String: Any]?, cellAt = Date.distantPast, manual = false
-    private var file: FileHandle?
+    private var file: FileHandle?, loggedAt = Date.distantPast, gotScreen = false, locating = false
+    /// Báo lỗi cho giao diện (gọi trên main)
+    var onError: ((String) -> Void)?
     private var timer: Timer?
 
     var located: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(lm.authorizationStatus) && lm.accuracyAuthorization == .fullAccuracy }
@@ -59,7 +61,7 @@ final class Engine: NSObject, CLLocationManagerDelegate {
         if [.authorizedWhenInUse, .authorizedAlways].contains(m.authorizationStatus) {
             m.allowsBackgroundLocationUpdates = true        // giữ app chạy khi đang mở Field Test
             m.showsBackgroundLocationIndicator = true
-            m.startUpdatingLocation()
+            m.startUpdatingLocation(); locating = true
         }
         onStatus?()
     }
@@ -68,18 +70,42 @@ final class Engine: NSObject, CLLocationManagerDelegate {
 
     func schedule() {
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: max(1, period), repeats: true) { [weak self] _ in self?.tick() }
+        let t = Timer(timeInterval: max(1, period), repeats: true) { [weak self] _ in self?.tick() }
+        RunLoop.main.add(t, forMode: .common)           // vẫn chạy khi đang cuộn màn hình
+        timer = t
     }
 
     func setManual(_ c: [String: Any]?) { cell = c; cellAt = Date(); manual = c != nil; tick() }
+
+    /// Màn hình y hệt lần trước (gọi trên main): số đọc cũ vẫn đúng, không cần đọc chữ lại.
+    func sameScreen() {
+        lastFrame = Date()
+        if gotScreen, cell != nil, !manual { cellAt = Date(); lastRead = Date() }
+    }
+
+    /// Mở app lại thì bật định vị; ở nền mà không ghi log và không đọc màn hình thì tắt để đỡ tốn pin.
+    func resume() {
+        guard !locating, [.authorizedWhenInUse, .authorizedAlways].contains(lm.authorizationStatus) else { return }
+        lm.startUpdatingLocation(); locating = true
+    }
+    private func rest() {
+        guard locating, UIApplication.shared.applicationState == .background, file == nil else { idleSince = nil; return }
+        let s = idleSince ?? Date(); idleSince = s
+        if -s.timeIntervalSinceNow > 90, -(lastFrame ?? .distantPast).timeIntervalSinceNow > 90 { lm.stopUpdatingLocation(); locating = false; idleSince = nil }
+    }
+    private var idleSince: Date?
 
     /// Chữ đọc được từ một ảnh màn hình (gọi trên main).
     func fieldTest(_ text: String) {
         lastFrame = Date(); lastText = text
         q.async {
             let r = self.js.objectForKeyedSubscript("readScreen").call(withArguments: [text])?.toString() ?? "null"
-            guard let d = r.data(using: .utf8), let c = (try? JSONSerialization.jsonObject(with: d, options: .fragmentsAllowed)) as? [String: Any] else { return }
+            guard let d = r.data(using: .utf8), let c = (try? JSONSerialization.jsonObject(with: d, options: .fragmentsAllowed)) as? [String: Any] else {
+                DispatchQueue.main.async { self.gotScreen = false }
+                return
+            }
             DispatchQueue.main.async {
+                self.gotScreen = true
                 let changed = (self.cell?["ci"] as? NSNumber) != (c["ci"] as? NSNumber)
                 self.cell = c; self.cellAt = Date(); self.lastRead = Date(); self.manual = false
                 if changed { self.tick() }
@@ -88,6 +114,7 @@ final class Engine: NSObject, CLLocationManagerDelegate {
     }
 
     private func tick() {
+        rest()
         var s: [String: Any] = ["t": Int(Date().timeIntervalSince1970 * 1000), "sig": [Any]()]
         // Đứng yên thì iOS có thể ngừng báo vị trí mới, nên giữ vị trí cũ lâu hơn khi máy không di chuyển
         if let l = loc, l.horizontalAccuracy >= 0, -l.timestamp.timeIntervalSinceNow < (l.speed < 1 ? 600 : 30) {
@@ -96,14 +123,18 @@ final class Engine: NSObject, CLLocationManagerDelegate {
             if l.verticalAccuracy > 0 { p["alt"] = l.altitude.rounded() }
             s["loc"] = p
         }
-        let age = -cellAt.timeIntervalSinceNow, fresh = manual || age <= 15
-        // Số đọc cũ chỉ giữ để xem (tối đa 5 phút), không ghi vào log
+        let age = -cellAt.timeIntervalSinceNow, fresh = manual || (age <= 6 && cellAt > loggedAt)
+        // Mỗi lần đọc chỉ ghi một điểm. Số đọc cũ giữ để xem tối đa 5 phút, không ghi: chạy xe 60 km/h thì 6 giây đã đi 100 m.
         let use = cell != nil && (manual || age <= 300)
         s["cells"] = use ? [cell!] : [Any]()
         s["net"] = ["op": "45202", "opName": "VinaPhone", "disp": "", "type": use ? (cell!["r"] ?? "") : ""]
         if use { s[manual ? "manual" : "ft"] = Int(cellAt.timeIntervalSince1970 * 1000) }
         guard let d = try? JSONSerialization.data(withJSONObject: s) else { return }
-        if let f = file, use, fresh { f.write(d + Data([10])); recCount += 1 }
+        if let f = file, use, fresh {
+            do { try f.write(contentsOf: d + Data([10])); recCount += 1; loggedAt = cellAt } catch {
+                stopLog(); onStatus?(); onError?("Đã dừng ghi log vì không ghi được file. Hãy kiểm tra bộ nhớ máy.")
+            }
+        }
         if recName != nil { s["recN"] = recCount }
         let json = String(decoding: (try? JSONSerialization.data(withJSONObject: s)) ?? d, as: UTF8.self)
         q.async {
@@ -118,7 +149,7 @@ final class Engine: NSObject, CLLocationManagerDelegate {
         let n = "do_" + f.string(from: Date()) + ".jsonl", u = Engine.dir("logs").appendingPathComponent(n)
         guard FileManager.default.createFile(atPath: u.path, contents: nil, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]),
               let h = try? FileHandle(forWritingTo: u) else { return "" }
-        file = h; recName = n; recCount = 0; recSince = Date()
+        file = h; recName = n; recCount = 0; recSince = Date(); loggedAt = .distantPast
         return n
     }
     func stopLog() { try? file?.close(); file = nil; recName = nil }

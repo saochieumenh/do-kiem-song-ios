@@ -24,6 +24,7 @@ xcrun simctl io "$DEV" screenshot kq/1.png
 # Đưa app xuống nền rồi mới gửi ảnh cell thứ hai, giống lúc đang mở Field Test
 xcrun simctl launch "$DEV" com.apple.Preferences; sleep 8
 gui 2; sleep 8
+for i in 1 2 3; do python3 test/gui_anh.py nhu-cu; sleep 3; done      # màn hình không đổi: vẫn phải ghi tiếp
 xcrun simctl io "$DEV" screenshot kq/2-nen.png
 cp "$DATA"/Documents/logs/* kq/; cat "$DATA/Documents/logs/debug.txt"
 xcrun simctl launch "$DEV" $ID; sleep 4
@@ -39,6 +40,12 @@ for f in glob.glob('kq/*.jsonl'):
     for l in open(f):
         s = json.loads(l); c = s['cells'][0]; k = (c['ci'], c.get('pci'), c.get('rsrp'), c.get('tac'), c.get('arfcn'), c.get('snr'), 'loc' in s)
         if k not in seen: seen.append(k)
+n = {}
+for f in glob.glob('kq/*.jsonl'):
+    for l in open(f): s = json.loads(l); n.setdefault(s['cells'][0]['ci'], []).append(s['ft'])
+print('KQ số điểm:', {k: len(v) for k, v in n.items()})
+assert all(len(set(v)) == len(v) for v in n.values()), 'ghi trùng một lần đọc'
+assert len(n[102400012]) == 4, n
 print('KQ:', seen)
 assert all(k[6] for k in seen), 'mất vị trí'
 assert [k[:6] for k in seen] == [(102400011, 100, -92, 4999, 1300, 16.4), (102400012, 101, -104, 4999, 1300, 16.4)], seen
