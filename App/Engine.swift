@@ -89,7 +89,8 @@ final class Engine: NSObject, CLLocationManagerDelegate {
 
     private func tick() {
         var s: [String: Any] = ["t": Int(Date().timeIntervalSince1970 * 1000), "sig": [Any]()]
-        if let l = loc, l.horizontalAccuracy >= 0, -l.timestamp.timeIntervalSinceNow < 30 {
+        // Đứng yên thì iOS có thể ngừng báo vị trí mới, nên giữ vị trí cũ lâu hơn khi máy không di chuyển
+        if let l = loc, l.horizontalAccuracy >= 0, -l.timestamp.timeIntervalSinceNow < (l.speed < 1 ? 600 : 30) {
             var p: [String: Any] = ["lat": l.coordinate.latitude, "lon": l.coordinate.longitude, "acc": (l.horizontalAccuracy * 10).rounded() / 10, "src": "gps"]
             if l.speed >= 0 { p["spd"] = (l.speed * 100).rounded() / 100 }
             if l.verticalAccuracy > 0 { p["alt"] = l.altitude.rounded() }

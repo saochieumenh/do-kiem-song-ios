@@ -40,5 +40,6 @@ for f in glob.glob('kq/*.jsonl'):
         s = json.loads(l); c = s['cells'][0]; k = (c['ci'], c.get('pci'), c.get('rsrp'), c.get('tac'), c.get('arfcn'), c.get('snr'), 'loc' in s)
         if k not in seen: seen.append(k)
 print('KQ:', seen)
+assert all(k[6] for k in seen), 'mất vị trí'
 assert [k[:6] for k in seen] == [(102400011, 100, -92, 4999, 1300, 16.4), (102400012, 101, -104, 4999, 1300, 16.4)], seen
 P
