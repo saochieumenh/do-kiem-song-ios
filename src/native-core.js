@@ -6,7 +6,8 @@ function setCel(tech, text) {
 }
 /* Chỉ nhận màn hình Field Test: các app khác, kể cả app này, cũng có thể hiện PCI hoặc RSRP. */
 function readScreen(text) {
-  if (!/PLMN/i.test(text) || !/\bTAC\b/i.test(text) || !/Cell\s*Id/i.test(text)) return 'null';
+  text = Core.fixOcr(text);
+  if (!/PLMN|Network\s*Capabilities/i.test(text) || !/Cell\s*Id/i.test(text)) return 'null';
   var c = Core.parseFieldTest(text, IX), p = text.match(/PLMN[\s:]*(\d{3})\s*(\d{1,3})/i);
   if (!c || c.ci == null) return 'null';
   if (p) { c.mcc = p[1]; c.mnc = p[2].length === 1 ? '0' + p[2] : p[2]; }

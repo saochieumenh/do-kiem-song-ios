@@ -12,11 +12,12 @@ gui() {   # gửi ảnh, nếu máy giả lập không đọc được ảnh th�
 }
 DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];l=[(k,x['udid']) for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')];print(sorted(l)[-1][1])")
 xcrun simctl bootstatus "$DEV" -b
+# Ghép cellfile giả vào app như lúc làm file cài
+mkdir -p "$APP/www/cel" && cp test/mau-4G.txt "$APP/www/cel/4G.cel"
 xcrun simctl install "$DEV" "$APP"
 xcrun simctl privacy "$DEV" grant location "$ID"
 xcrun simctl location "$DEV" set 14.0062,108.0071
 DATA=$(xcrun simctl get_app_container "$DEV" $ID data)
-mkdir -p "$DATA/Documents/cel" && cp test/mau-4G.txt "$DATA/Documents/cel/4G.cel"
 xcrun simctl launch "$DEV" $ID -log; sleep 12
 gui 1; sleep 6
 xcrun simctl io "$DEV" screenshot kq/1.png

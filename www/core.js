@@ -287,8 +287,14 @@ function summarize(list) {
 
 /* ---------- Đọc chữ chụp từ màn hình Field Test của iPhone ----------
    Chữ nhận dạng có thể tách nhãn và số thành hai cột, nên ngoài việc tìm theo nhãn còn đối chiếu từng số với cellfile. */
+/* Máy đọc chữ hay trả chữ Kirin giống hệt chữ Latinh (ТАС, РСІ, В3) và lẫn I với l. */
+function fixOcr(text) {
+  return String(text).replace(/[АВЕКМНОРСТХІЅ]/g, function (c) { return 'ABEKMHOPCTXIS'['АВЕКМНОРСТХІЅ'.indexOf(c)]; })
+    .replace(/[аеорсхі]/g, function (c) { return 'aeopcxi'['аеорсхі'.indexOf(c)]; })
+    .replace(/\b(cell)\s*[l1|]d\b/gi, '$1 Id').replace(/\bPC[l1|](?![A-Za-z])/g, 'PCI');
+}
 function parseFieldTest(text, index) {
-  var t = String(text).replace(/[\u2212\u2013\u2014]/g, '-').replace(/\u00a0/g, ' ');
+  var t = fixOcr(text).replace(/[\u2212\u2013\u2014]/g, '-').replace(/\u00a0/g, ' ');
   function lab(re) { var m = t.match(new RegExp('(?:' + re + ')[\\s:=]{0,6}(-?\\d+(?:[.,]\\d+)?)(?![\\d])', 'i')); return m ? Number(m[1].replace(',', '.')) : null; }
   var nums = (t.match(/-?\d+(?:[.,]\d+)?/g) || []).map(function (x) { return Number(x.replace(',', '.')); });
   var ints = nums.filter(function (n) { return n >= 0 && Math.floor(n) === n; });
@@ -326,7 +332,7 @@ function parseShortcutLog(text, index) {
   return { samples: out, bad: bad };
 }
 
-root.Core = { parseFieldTest: parseFieldTest, parseShortcutLog: parseShortcutLog, parseCel: parseCel, Index: Index, analyze: analyze, dist: dist, bearing: bearing, dest: dest, angDiff: angDiff, geometry: geometry,
+root.Core = { fixOcr: fixOcr, parseFieldTest: parseFieldTest, parseShortcutLog: parseShortcutLog, parseCel: parseCel, Index: Index, analyze: analyze, dist: dist, bearing: bearing, dest: dest, angDiff: angDiff, geometry: geometry,
   levelOf: levelOf, CLASSES: CLASSES, bandOf: bandOf, toCsv: toCsv, toKml: toKml, summarize: summarize, idText: idText, stamp: stamp, esc: x };
 if (typeof module !== 'undefined') module.exports = root.Core;
 })(typeof window !== 'undefined' ? window : globalThis);

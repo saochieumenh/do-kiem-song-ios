@@ -33,6 +33,11 @@ final class Engine: NSObject, CLLocationManagerDelegate {
         for f in ["core.js", "native-core.js"] {
             if let s = try? String(contentsOf: www.appendingPathComponent(f), encoding: .utf8) { js.evaluateScript(s) }
         }
+        // Cellfile có sẵn được ghép vào file cài sau khi build, chép ra lần đầu mở app
+        for t in ["3G.cel", "4G.cel", "5G.cel"] {
+            let to = Engine.dir("cel").appendingPathComponent(t)
+            if !FileManager.default.fileExists(atPath: to.path) { try? FileManager.default.copyItem(at: www.appendingPathComponent("cel").appendingPathComponent(t), to: to) }
+        }
         reloadCells()
         lm.delegate = self
         lm.desiredAccuracy = kCLLocationAccuracyBest
@@ -96,8 +101,10 @@ final class Engine: NSObject, CLLocationManagerDelegate {
         s["cells"] = use ? [cell!] : [Any]()
         s["net"] = ["op": "45202", "opName": "VinaPhone", "disp": "", "type": use ? (cell!["r"] ?? "") : ""]
         if use { s[manual ? "manual" : "ft"] = Int(cellAt.timeIntervalSince1970 * 1000) }
-        guard let d = try? JSONSerialization.data(withJSONObject: s), let json = String(data: d, encoding: .utf8) else { return }
+        guard let d = try? JSONSerialization.data(withJSONObject: s) else { return }
         if let f = file, use, fresh { f.write(d + Data([10])); recCount += 1 }
+        if recName != nil { s["recN"] = recCount }
+        let json = String(decoding: (try? JSONSerialization.data(withJSONObject: s)) ?? d, as: UTF8.self)
         q.async {
             let r = self.js.objectForKeyedSubscript("brief").call(withArguments: [json])?.toString() ?? "{}"
             let b = (try? JSONSerialization.jsonObject(with: Data(r.utf8))) as? [String: Any] ?? [:]

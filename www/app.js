@@ -118,7 +118,7 @@ window.onSample = function (raw) {
   var a = C.analyze(raw, S.index), first = !S.last || !S.last.pos; S.last = a;
   S.hist.push({ t: a.t, v: a.main ? a.main.lvl : null, n: a.nr ? a.nr.lvl : null }); while (S.hist.length && S.hist[0].t < a.t - 180000) S.hist.shift();
   var id = a.main ? a.main.r + C.idText(a.main) : null;
-  if (S.rec && !S.viewLog) { S.rec.n++; dotAt(a, gTrail); }
+  if (S.rec && !S.viewLog) { var rn = raw.recN == null ? S.rec.n + 1 : raw.recN; if (rn > S.rec.n) dotAt(a, gTrail); S.rec.n = rn; }
   drawLive();
   if (a.pos) {
     if (first && !S.viewLog) fit();
