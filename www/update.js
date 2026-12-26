@@ -13,7 +13,7 @@ window.UpdateUI = function (X) {
   var man = null; try { man = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
   man = man || {};
   function best() { var o = offer(man.moi); return o.app || o.goi; }
-  function dot() { var b = document.querySelector('nav [data-p=set]'); if (b) b.classList.toggle('dot', !!best()); }
+  function dot() { var b = document.querySelector('nav [data-p=set]'); if (b) b.classList.toggle('co-moi', !!best()); }
   function render() {
     var el = document.getElementById('upd'); if (!el) return;
     var i = me(), o = offer(man.moi), b = o.app || o.goi, busy = /^(xem|tai|cai)$/.test(st.st), h = '<div class="f"><span><b>Phiên bản ' + E(i.ten) + '</b><div class="sub">';
