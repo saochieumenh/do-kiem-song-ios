@@ -1,0 +1,117 @@
+import CoreLocation
+import JavaScriptCore
+import UIKit
+
+/// Bộ não chạy nền: giữ vị trí, cell đọc được, tra cellfile bằng core.js và ghi log.
+/// WKWebView bị iOS dừng khi app ở nền, nên phần này chạy core.js riêng bằng JavaScriptCore.
+final class Engine: NSObject, CLLocationManagerDelegate {
+    static let shared = Engine()
+    static let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    static func dir(_ n: String) -> URL { let u = docs.appendingPathComponent(n); try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u }
+
+    /// Gọi trên main: (mẫu JSON thô, kết quả rút gọn cho cửa sổ nổi)
+    var onSample: ((String, [String: Any]) -> Void)?
+    var onStatus: (() -> Void)?
+    private(set) var recName: String?, recCount = 0, recSince = Date()
+    private(set) var lastRead: Date?, lastFrame: Date?, readFail = ""
+    var period = 2.0
+
+    private let q = DispatchQueue(label: "engine")
+    private let js = JSContext()!
+    private let lm = CLLocationManager()
+    private var loc: CLLocation?
+    private var cell: [String: Any]?, cellAt = Date.distantPast, manual = false
+    private var file: FileHandle?
+    private var timer: Timer?
+
+    var located: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(lm.authorizationStatus) && lm.accuracyAuthorization == .fullAccuracy }
+    var denied: Bool { [.denied, .restricted].contains(lm.authorizationStatus) }
+
+    func start() {
+        js.exceptionHandler = { _, e in NSLog("core.js: %@", e?.toString() ?? "") }
+        let www = Bundle.main.bundleURL.appendingPathComponent("www")
+        for f in ["core.js", "native-core.js"] {
+            if let s = try? String(contentsOf: www.appendingPathComponent(f), encoding: .utf8) { js.evaluateScript(s) }
+        }
+        reloadCells()
+        lm.delegate = self
+        lm.desiredAccuracy = kCLLocationAccuracyBest
+        lm.pausesLocationUpdatesAutomatically = false
+        lm.requestWhenInUseAuthorization()
+        schedule()
+    }
+
+    func reloadCells() {
+        q.async {
+            for t in ["3G", "4G", "5G"] {
+                let s = (try? String(contentsOf: Engine.dir("cel").appendingPathComponent(t + ".cel"), encoding: .utf8)) ?? ""
+                self.js.objectForKeyedSubscript("setCel").call(withArguments: [t, s])
+            }
+        }
+    }
+
+    func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
+        if [.authorizedWhenInUse, .authorizedAlways].contains(m.authorizationStatus) {
+            m.allowsBackgroundLocationUpdates = true        // giữ app chạy khi đang mở Field Test
+            m.showsBackgroundLocationIndicator = true
+            m.startUpdatingLocation()
+        }
+        onStatus?()
+    }
+    func locationManager(_ m: CLLocationManager, didUpdateLocations l: [CLLocation]) { loc = l.last }
+    func locationManager(_ m: CLLocationManager, didFailWithError e: Error) { }
+
+    func schedule() {
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: max(1, period), repeats: true) { [weak self] _ in self?.tick() }
+    }
+
+    func setManual(_ c: [String: Any]?) { cell = c; cellAt = Date(); manual = c != nil; tick() }
+
+    /// Chữ đọc được từ một ảnh màn hình (gọi trên main).
+    func fieldTest(_ text: String) {
+        lastFrame = Date()
+        q.async {
+            let r = self.js.objectForKeyedSubscript("readScreen").call(withArguments: [text])?.toString() ?? "null"
+            guard let d = r.data(using: .utf8), let c = (try? JSONSerialization.jsonObject(with: d, options: .fragmentsAllowed)) as? [String: Any] else { return }
+            DispatchQueue.main.async {
+                let changed = (self.cell?["ci"] as? NSNumber) != (c["ci"] as? NSNumber)
+                self.cell = c; self.cellAt = Date(); self.lastRead = Date(); self.manual = false
+                if changed { self.tick() }
+            }
+        }
+    }
+
+    private func tick() {
+        var s: [String: Any] = ["t": Int(Date().timeIntervalSince1970 * 1000), "sig": [Any]()]
+        if let l = loc, l.horizontalAccuracy >= 0, -l.timestamp.timeIntervalSinceNow < 30 {
+            var p: [String: Any] = ["lat": l.coordinate.latitude, "lon": l.coordinate.longitude, "acc": (l.horizontalAccuracy * 10).rounded() / 10, "src": "gps"]
+            if l.speed >= 0 { p["spd"] = (l.speed * 100).rounded() / 100 }
+            if l.verticalAccuracy > 0 { p["alt"] = l.altitude.rounded() }
+            s["loc"] = p
+        }
+        let age = -cellAt.timeIntervalSinceNow, fresh = manual || age <= 15
+        // Số đọc cũ chỉ giữ để xem (tối đa 5 phút), không ghi vào log
+        let use = cell != nil && (manual || age <= 300)
+        s["cells"] = use ? [cell!] : [Any]()
+        s["net"] = ["op": "45202", "opName": "VinaPhone", "disp": "", "type": use ? (cell!["r"] ?? "") : ""]
+        if use { s[manual ? "manual" : "ft"] = Int(cellAt.timeIntervalSince1970 * 1000) }
+        guard let d = try? JSONSerialization.data(withJSONObject: s), let json = String(data: d, encoding: .utf8) else { return }
+        if let f = file, use, fresh { f.write(d + Data([10])); recCount += 1 }
+        q.async {
+            let r = self.js.objectForKeyedSubscript("brief").call(withArguments: [json])?.toString() ?? "{}"
+            let b = (try? JSONSerialization.jsonObject(with: Data(r.utf8))) as? [String: Any] ?? [:]
+            DispatchQueue.main.async { self.onSample?(json, b) }
+        }
+    }
+
+    func startLog() -> String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyyMMdd_HHmmss"
+        let n = "do_" + f.string(from: Date()) + ".jsonl", u = Engine.dir("logs").appendingPathComponent(n)
+        guard FileManager.default.createFile(atPath: u.path, contents: nil, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]),
+              let h = try? FileHandle(forWritingTo: u) else { return "" }
+        file = h; recName = n; recCount = 0; recSince = Date()
+        return n
+    }
+    func stopLog() { try? file?.close(); file = nil; recName = nil }
+}

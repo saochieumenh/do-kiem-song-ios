@@ -1,0 +1,144 @@
+import AVKit
+import UIKit
+
+/// Cửa sổ nổi: vẽ bản đồ nhỏ có đường nối tới trạm, đưa vào Picture in Picture để nằm trên màn hình Field Test.
+final class MiniMap: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate {
+    let view = UIView()
+    private let layer = AVSampleBufferDisplayLayer()
+    private(set) var pip: AVPictureInPictureController?
+    private let size = CGSize(width: 720, height: 540)
+    private var tiles: [String: UIImage] = [:], loading = Set<String>(), failed: [String: Date] = [:]
+    private var info: [String: Any] = [:]
+    var onChange: (() -> Void)?
+    private lazy var session: URLSession = {
+        let c = URLSessionConfiguration.default
+        c.httpAdditionalHeaders = ["User-Agent": "DoKiemSong/2.0 (iOS field test app)"]
+        c.urlCache = URLCache(memoryCapacity: 8 << 20, diskCapacity: 200 << 20)
+        c.timeoutIntervalForRequest = 10
+        return URLSession(configuration: c)
+    }()
+
+    func setup() {
+        view.layer.addSublayer(layer)
+        layer.videoGravity = .resizeAspect
+        guard AVPictureInPictureController.isPictureInPictureSupported() else { return }
+        let p = AVPictureInPictureController(contentSource: .init(sampleBufferDisplayLayer: layer, playbackDelegate: self))
+        p.delegate = self
+        p.canStartPictureInPictureAutomaticallyFromInline = true
+        p.requiresLinearPlayback = true
+        pip = p
+    }
+    func layout() { layer.frame = view.bounds }
+
+    func activate(_ on: Bool) {
+        let s = AVAudioSession.sharedInstance()
+        if on { try? s.setCategory(.playback, mode: .moviePlayback, options: .mixWithOthers); try? s.setActive(true) } else { pip?.stopPictureInPicture(); try? s.setActive(false, options: .notifyOthersOnDeactivation) }
+    }
+
+    func update(_ b: [String: Any]) { info = b; render() }
+
+    private func render() {
+        var pb: CVPixelBuffer?
+        CVPixelBufferCreate(nil, Int(size.width), Int(size.height), kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:], kCVPixelBufferCGBitmapContextCompatibilityKey: true] as CFDictionary, &pb)
+        guard let px = pb else { return }
+        CVPixelBufferLockBaseAddress(px, [])
+        if let c = CGContext(data: CVPixelBufferGetBaseAddress(px), width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(px),
+                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) {
+            c.translateBy(x: 0, y: size.height); c.scaleBy(x: 1, y: -1)
+            UIGraphicsPushContext(c); draw(c); UIGraphicsPopContext()
+        }
+        CVPixelBufferUnlockBaseAddress(px, [])
+        var fd: CMVideoFormatDescription?
+        CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: px, formatDescriptionOut: &fd)
+        guard let f = fd else { return }
+        var t = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()), decodeTimeStamp: .invalid), sb: CMSampleBuffer?
+        CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: px, formatDescription: f, sampleTiming: &t, sampleBufferOut: &sb)
+        guard let s = sb else { return }
+        if let a = CMSampleBufferGetSampleAttachmentsArray(s, createIfNecessary: true) as? [NSMutableDictionary] { a.first?[kCMSampleAttachmentKey_DisplayImmediately as String] = true }
+        if layer.status == .failed { layer.flush() }
+        layer.enqueue(s)
+    }
+
+    private func world(_ lat: Double, _ lon: Double, _ z: Int) -> CGPoint {
+        let n = 256 * pow(2, Double(z)), s = sin(lat * .pi / 180)
+        return CGPoint(x: (lon / 360 + 0.5) * n, y: (0.5 - log((1 + s) / (1 - s)) / (4 * .pi)) * n)
+    }
+    private func num(_ k: String) -> Double? { (info[k] as? NSNumber)?.doubleValue }
+    private func color(_ hex: String?) -> UIColor {
+        guard let h = hex, h.count == 7, let v = UInt32(h.dropFirst(), radix: 16) else { return .gray }
+        return UIColor(red: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
+    }
+    private func text(_ s: String, _ p: CGPoint, _ f: UIFont, _ c: UIColor, width: CGFloat) {
+        let st = NSMutableParagraphStyle(); st.lineBreakMode = .byTruncatingTail
+        (s as NSString).draw(with: CGRect(origin: p, size: CGSize(width: width, height: f.lineHeight + 2)), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: [.font: f, .foregroundColor: c, .paragraphStyle: st], context: nil)
+    }
+
+    private func draw(_ c: CGContext) {
+        let head: CGFloat = 132, area = CGRect(x: 0, y: head, width: size.width, height: size.height - head)
+        UIColor(red: 0.9, green: 0.92, blue: 0.93, alpha: 1).setFill(); c.fill(CGRect(origin: .zero, size: size))
+        let col = color(info["color"] as? String)
+        if let la = num("lat"), let lo = num("lon") {
+            var z = 16, a = world(la, lo, z), b: CGPoint?
+            if let sa = num("slat"), let so = num("slon") {
+                b = world(sa, so, z)
+                while z > 8, abs(a.x - b!.x) > area.width - 180 || abs(a.y - b!.y) > area.height - 110 { z -= 1; a = world(la, lo, z); b = world(sa, so, z) }
+            }
+            let mid = b.map { CGPoint(x: (a.x + $0.x) / 2, y: (a.y + $0.y) / 2) } ?? a
+            let o = CGPoint(x: mid.x - area.midX, y: mid.y - area.midY)
+            c.saveGState(); c.clip(to: area)
+            for x in Int(floor((o.x) / 256))...Int(floor((o.x + size.width) / 256)) {
+                for y in Int(floor((o.y + head) / 256))...Int(floor((o.y + size.height) / 256)) {
+                    tile(z, x, y)?.draw(in: CGRect(x: CGFloat(x) * 256 - o.x, y: CGFloat(y) * 256 - o.y, width: 256, height: 256))
+                }
+            }
+            let pa = CGPoint(x: a.x - o.x, y: a.y - o.y)
+            if let w = b {
+                let pb = CGPoint(x: w.x - o.x, y: w.y - o.y)
+                if let az = num("az") {
+                    let p = UIBezierPath(); p.move(to: pb)
+                    p.addArc(withCenter: pb, radius: 58, startAngle: CGFloat(az - 120) * .pi / 180, endAngle: CGFloat(az - 60) * .pi / 180, clockwise: true); p.close()
+                    col.withAlphaComponent(0.4).setFill(); p.fill(); col.setStroke(); p.lineWidth = 3; p.stroke()
+                }
+                for (lw, k) in [(14, UIColor.white), (8, col)] as [(CGFloat, UIColor)] { let p = UIBezierPath(); p.move(to: pa); p.addLine(to: pb); p.lineWidth = lw; p.lineCapStyle = .round; k.setStroke(); p.stroke() }
+                dot(pb, 13, col)
+            }
+            dot(pa, 14, UIColor(red: 0.04, green: 0.36, blue: 0.67, alpha: 1))
+            c.restoreGState()
+            text("© OpenStreetMap", CGPoint(x: size.width - 190, y: size.height - 30), .systemFont(ofSize: 20), .darkGray, width: 186)
+        } else { text("Đang chờ GPS", CGPoint(x: 24, y: head + 24), .systemFont(ofSize: 34, weight: .semibold), .darkGray, width: 600) }
+        UIColor.white.setFill(); c.fill(CGRect(x: 0, y: 0, width: size.width, height: head))
+        col.setFill(); UIBezierPath(roundedRect: CGRect(x: 14, y: 14, width: 150, height: 104), cornerRadius: 16).fill()
+        text(num("dbm").map { String(Int($0)) } ?? "-", CGPoint(x: 30, y: 18), .monospacedDigitSystemFont(ofSize: 54, weight: .bold), .white, width: 130)
+        text("dBm", CGPoint(x: 32, y: 80), .systemFont(ofSize: 26), .white, width: 120)
+        text(info["title"] as? String ?? "", CGPoint(x: 182, y: 12), .systemFont(ofSize: 36, weight: .bold), .black, width: size.width - 196)
+        text(info["sub"] as? String ?? "", CGPoint(x: 182, y: 56), .systemFont(ofSize: 27), .darkGray, width: size.width - 196)
+        text(info["note"] as? String ?? "", CGPoint(x: 182, y: 90), .systemFont(ofSize: 25), UIColor(red: 0.54, green: 0.24, blue: 0, alpha: 1), width: size.width - 196)
+    }
+    private func dot(_ p: CGPoint, _ r: CGFloat, _ k: UIColor) {
+        UIColor.white.setFill(); UIBezierPath(arcCenter: p, radius: r + 4, startAngle: 0, endAngle: 7, clockwise: true).fill()
+        k.setFill(); UIBezierPath(arcCenter: p, radius: r, startAngle: 0, endAngle: 7, clockwise: true).fill()
+    }
+    private func tile(_ z: Int, _ x: Int, _ y: Int) -> UIImage? {
+        let k = "\(z)/\(x)/\(y)"
+        if let t = tiles[k] { return t }
+        if loading.contains(k) || -(failed[k]?.timeIntervalSinceNow ?? -999) < 20 { return nil }
+        loading.insert(k)
+        session.dataTask(with: URL(string: "https://tile.openstreetmap.org/\(k).png")!) { d, r, _ in
+            let i = (r as? HTTPURLResponse)?.statusCode == 200 ? d.flatMap(UIImage.init) : nil
+            DispatchQueue.main.async {
+                self.loading.remove(k)
+                if let i = i { if self.tiles.count > 60 { self.tiles.removeAll() }; self.tiles[k] = i } else { self.failed[k] = Date() }
+            }
+        }.resume()
+        return nil
+    }
+
+    func pictureInPictureController(_ p: AVPictureInPictureController, setPlaying playing: Bool) { }
+    func pictureInPictureControllerTimeRangeForPlayback(_ p: AVPictureInPictureController) -> CMTimeRange { CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity) }
+    func pictureInPictureControllerIsPlaybackPaused(_ p: AVPictureInPictureController) -> Bool { false }
+    func pictureInPictureController(_ p: AVPictureInPictureController, didTransitionToRenderSize s: CMVideoDimensions) { }
+    func pictureInPictureController(_ p: AVPictureInPictureController, skipByInterval i: CMTime, completion: @escaping () -> Void) { completion() }
+    func pictureInPictureControllerDidStartPictureInPicture(_ p: AVPictureInPictureController) { onChange?() }
+    func pictureInPictureControllerDidStopPictureInPicture(_ p: AVPictureInPictureController) { onChange?() }
+    func pictureInPictureController(_ p: AVPictureInPictureController, restoreUserInterfaceForPictureInPictureStopWithCompletionHandler done: @escaping (Bool) -> Void) { done(true) }
+}

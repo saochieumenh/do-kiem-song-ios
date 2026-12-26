@@ -1,0 +1,135 @@
+import UIKit
+import UniformTypeIdentifiers
+import WebKit
+
+@main
+final class AppDelegate: UIResponder, UIApplicationDelegate {
+    var window: UIWindow?
+    func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        window = UIWindow(frame: UIScreen.main.bounds)
+        window?.rootViewController = MainController()
+        window?.makeKeyAndVisible()
+        return true
+    }
+}
+
+/// Màn hình chính: dùng lại giao diện web của bản Android, nạp từ trong gói app.
+final class MainController: UIViewController, WKUIDelegate, WKNavigationDelegate, WKURLSchemeHandler, UIDocumentPickerDelegate {
+    private var web: WKWebView!
+    private let mini = MiniMap()
+    private var ready = false
+    private let engine = Engine.shared
+
+    override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .white
+        let c = WKWebViewConfiguration()
+        c.setURLSchemeHandler(self, forURLScheme: "dks")
+        web = WKWebView(frame: view.bounds, configuration: c)
+        web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.scrollView.isScrollEnabled = false
+        web.customUserAgent = "DoKiemSong/2.0 (iOS field test app)"
+        web.uiDelegate = self; web.navigationDelegate = self
+        view.addSubview(web)
+        mini.setup()
+        engine.onSample = { [weak self] json, brief in
+            guard let self = self else { return }
+            self.mini.update(brief)
+            if UIApplication.shared.applicationState == .active { self.run("onSample(\(json))") }
+        }
+        engine.onStatus = { [weak self] in self?.status() }
+        engine.start()
+        Reader.shared.start()
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            Reader.shared.start(); self?.status(); self?.run("onResumeApp()")
+        }
+        web.load(URLRequest(url: URL(string: "dks://app/index.html")!))
+    }
+
+    private func run(_ s: String) { if ready { web.evaluateJavaScript(s) } }
+    private func json(_ v: Any) -> String { (try? JSONSerialization.data(withJSONObject: v, options: .fragmentsAllowed)).flatMap { String(data: $0, encoding: .utf8) } ?? "null" }
+    private func toast(_ s: String) { run("nativeToast(\(json(s)))") }
+    private func status() {
+        var s: [String: Any] = ["fine": !engine.denied, "locOn": true, "sims": [Any]()]
+        if let r = engine.recName { s["rec"] = r; s["recN"] = engine.recCount; s["recT"] = Int(engine.recSince.timeIntervalSince1970 * 1000) }
+        run("onStatus(\(json(s)))")
+    }
+
+    // MARK: Cầu nối: giao diện gọi prompt("dks", [tên, tham số]) và nhận kết quả ngay
+    func webView(_ w: WKWebView, runJavaScriptTextInputPanelWithPrompt p: String, defaultText t: String?, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping (String?) -> Void) {
+        guard p == "dks", f.isMainFrame, let d = t?.data(using: .utf8), let a = (try? JSONSerialization.jsonObject(with: d)) as? [Any], let n = a.first as? String else { done(nil); return }
+        done(json(call(n, Array(a.dropFirst()))))
+    }
+    private func safe(_ s: Any?) -> String { ((s as? String ?? "") as NSString).lastPathComponent }
+
+    private func call(_ n: String, _ a: [Any]) -> Any {
+        let fm = FileManager.default, cel = Engine.dir("cel"), logs = Engine.dir("logs")
+        switch n {
+        case "ready": ready = true; status()
+        case "config":
+            guard let d = (a.first as? String)?.data(using: .utf8), let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { break }
+            let p = (o["period"] as? NSNumber)?.doubleValue ?? 2
+            if p != engine.period { engine.period = p; engine.schedule() }
+            UIApplication.shared.isIdleTimerDisabled = o["awake"] as? Bool ?? true
+        case "setCell": engine.setManual(a.first as? [String: Any])
+        case "startAuto":
+            let v = AutoPanel(mini)
+            present(v, animated: true)
+        case "fixStatus": if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+        case "startLog": return engine.startLog()
+        case "stopLog": engine.stopLog()
+        case "listLogs":
+            let l = ((try? fm.contentsOfDirectory(at: logs, includingPropertiesForKeys: [.fileSizeKey])) ?? []).filter { $0.pathExtension == "jsonl" }.sorted { $0.lastPathComponent > $1.lastPathComponent }
+            return json(l.map { ["name": $0.lastPathComponent, "size": (try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0] as [String: Any] })
+        case "deleteLog": try? fm.removeItem(at: logs.appendingPathComponent(safe(a.first)))
+        case "importCel":
+            let v = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: true); v.allowsMultipleSelection = true; v.delegate = self; present(v, animated: true)
+        case "commitCel":
+            guard a.count == 2, let t = a[1] as? String, ["3G", "4G", "5G"].contains(t) else { return false }
+            let to = cel.appendingPathComponent(t + ".cel"); try? fm.removeItem(at: to)
+            guard (try? fm.moveItem(at: cel.appendingPathComponent(safe(a[0])), to: to)) != nil else { return false }
+            engine.reloadCells(); return true
+        case "dropCel": if safe(a.first).hasPrefix("in_") { try? fm.removeItem(at: cel.appendingPathComponent(safe(a.first))) }
+        case "save": share(safe(a.first), a.count > 1 ? a[1] as? String ?? "" : "")
+        case "paste": return UIPasteboard.general.string ?? ""
+        case "navigate":
+            if let x = (a.first as? NSNumber)?.doubleValue, let y = (a.last as? NSNumber)?.doubleValue, let u = URL(string: String(format: "https://www.google.com/maps/dir/?api=1&destination=%.6f,%.6f", locale: Locale(identifier: "en_US_POSIX"), x, y)) { UIApplication.shared.open(u) }
+        default: break
+        }
+        return NSNull()
+    }
+
+    /// Nội dung .kmz do giao diện đóng gói sẵn và gửi dạng base64.
+    private func share(_ name: String, _ body: String) {
+        let u = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        let d = name.hasSuffix(".kmz") ? Data(base64Encoded: body) : body.data(using: .utf8)
+        guard let x = d, (try? x.write(to: u)) != nil else { toast("Không tạo được file"); return }
+        present(UIActivityViewController(activityItems: [u], applicationActivities: nil), animated: true)
+    }
+
+    func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        var l: [[String: String]] = []
+        for (i, u) in urls.enumerated() {
+            let to = Engine.dir("cel").appendingPathComponent("in_\(i)"); try? FileManager.default.removeItem(at: to)
+            if (try? FileManager.default.copyItem(at: u, to: to)) != nil { l.append(["tmp": "in_\(i)", "name": u.lastPathComponent]) }
+        }
+        if l.isEmpty { toast("Không đọc được file") } else { run("onImported(\(json(l)))") }
+    }
+
+    // MARK: Nạp giao diện, cellfile và log từ trong máy
+    func webView(_ w: WKWebView, start task: WKURLSchemeTask) {
+        let p = task.request.url!.pathComponents.filter { $0 != "/" }
+        var f = Bundle.main.bundleURL.appendingPathComponent("www")
+        if p.count == 2, p[0] == "cel" || p[0] == "log" { f = Engine.dir(p[0] == "cel" ? "cel" : "logs").appendingPathComponent(p[1]) } else { p.filter { $0 != ".." }.forEach { f.appendPathComponent($0) } }
+        let mime = ["html": "text/html", "js": "text/javascript", "css": "text/css", "png": "image/png"][f.pathExtension] ?? "application/octet-stream"
+        let d = try? Data(contentsOf: f)
+        task.didReceive(HTTPURLResponse(url: task.request.url!, statusCode: d == nil ? 404 : 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": mime + (mime.hasPrefix("text") ? "; charset=utf-8" : ""), "Cache-Control": "no-store"])!)
+        task.didReceive(d ?? Data()); task.didFinish()
+    }
+    func webView(_ w: WKWebView, stop task: WKURLSchemeTask) { }
+    func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler h: @escaping (WKNavigationActionPolicy) -> Void) { h(a.request.url?.scheme == "dks" ? .allow : .cancel) }
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { ready = false; w.reload() }
+}

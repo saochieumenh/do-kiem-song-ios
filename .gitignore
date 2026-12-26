@@ -1,0 +1,6 @@
+out/
+Payload/
+*.ipa
+*.xcodeproj/
+.DS_Store
+*.cel
