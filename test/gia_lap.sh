@@ -1,0 +1,36 @@
+#!/bin/bash
+# Chạy app trên iPhone giả lập với cellfile giả, gửi hai ảnh Field Test giả và kiểm tra app có đổi cell.
+set -ex
+APP=out/Build/Products/Release-iphonesimulator/DoKiemSong.app ID=vn.gialai.dokiemsong
+mkdir -p kq
+DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];l=[(k,x['udid']) for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')];print(sorted(l)[-1][1])")
+xcrun simctl bootstatus "$DEV" -b
+xcrun simctl install "$DEV" "$APP"
+xcrun simctl privacy "$DEV" grant location "$ID"
+xcrun simctl location "$DEV" set 14.0062,108.0071
+DATA=$(xcrun simctl get_app_container "$DEV" $ID data)
+mkdir -p "$DATA/Documents/cel" && cp test/mau-4G.txt "$DATA/Documents/cel/4G.cel"
+xcrun simctl launch "$DEV" $ID -log; sleep 12
+python3 test/gui_anh.py test/man-hinh-1.jpg; sleep 6
+xcrun simctl io "$DEV" screenshot kq/1.png
+# Đưa app xuống nền rồi mới gửi ảnh cell thứ hai, giống lúc đang mở Field Test
+xcrun simctl launch "$DEV" com.apple.Preferences; sleep 8
+python3 test/gui_anh.py test/man-hinh-2.jpg || true; sleep 8
+xcrun simctl io "$DEV" screenshot kq/2-nen.png
+cp "$DATA"/Documents/logs/*.jsonl kq/
+xcrun simctl launch "$DEV" $ID; sleep 4
+xcrun simctl io "$DEV" screenshot kq/3.png
+xcrun simctl terminate "$DEV" $ID
+xcrun simctl launch "$DEV" $ID -panel; sleep 8
+python3 test/gui_anh.py test/man-hinh-2.jpg; sleep 6
+xcrun simctl io "$DEV" screenshot kq/4-bang.png
+python3 - <<'P'
+import glob, json
+seen = []
+for f in glob.glob('kq/*.jsonl'):
+    for l in open(f):
+        s = json.loads(l); c = s['cells'][0]; k = (c['ci'], c.get('pci'), c.get('rsrp'), c.get('tac'), c.get('arfcn'), c.get('snr'), 'loc' in s)
+        if k not in seen: seen.append(k)
+print('KQ:', seen)
+assert [k[:6] for k in seen] == [(102400011, 100, -92, 4999, 1300, 16.4), (102400012, 101, -104, 4999, 1300, 16.4)], seen
+P

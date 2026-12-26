@@ -1,18 +1,29 @@
 name: Build IPA
 on: { push: { branches: [main] }, workflow_dispatch: {} }
-permissions: { contents: read }
+permissions: { contents: write }
+env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
 jobs:
+  thu:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate && xcodebuild -version
+      - run: set -o pipefail; xcodebuild -project DoKiemSong.xcodeproj -scheme DoKiemSong -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath out CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build | grep -E 'error|warning:|\*\*'
+      - run: ./test/gia_lap.sh
+      - if: always()
+        run: |
+          gh release view kiem-tra >/dev/null 2>&1 || gh release create kiem-tra --prerelease --title "Kết quả chạy thử" --notes "Ảnh và log từ iPhone giả lập, dùng cellfile giả."
+          gh release upload kiem-tra kq/* --clobber
   ipa:
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: brew install xcodegen
-      - run: xcodegen generate
-      - run: set -o pipefail; xcodebuild -project DoKiemSong.xcodeproj -scheme DoKiemSong -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath out CODE_SIGNING_ALLOWED=NO build | grep -E 'error|warning:|BUILD|\*\*'
+      - run: brew install xcodegen && xcodegen generate
+      - run: set -o pipefail; xcodebuild -project DoKiemSong.xcodeproj -scheme DoKiemSong -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath out CODE_SIGNING_ALLOWED=NO build | grep -E 'error|warning:|\*\*'
       - run: |
           mkdir -p Payload && cp -R out/Build/Products/Release-iphoneos/DoKiemSong.app Payload/
-          ls -R Payload | head -60
           zip -qry DoKiemSong.ipa Payload
-      - uses: actions/upload-artifact@v4
-        with: { name: DoKiemSong-ipa, path: DoKiemSong.ipa, retention-days: 30 }
+          gh release view v2.0 >/dev/null 2>&1 || gh release create v2.0 --title "Đo Kiểm Sóng 2.0" --notes "File cài iPhone chưa ký, cài bằng Sideloadly."
+          gh release upload v2.0 DoKiemSong.ipa --clobber

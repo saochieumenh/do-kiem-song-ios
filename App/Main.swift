@@ -3,13 +3,15 @@ import UniformTypeIdentifiers
 import WebKit
 
 @main
-final class AppDelegate: UIResponder, UIApplicationDelegate {
+final class AppDelegate: UIResponder, UIApplicationDelegate { }
+
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
-    func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        window = UIWindow(frame: UIScreen.main.bounds)
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+        guard let s = scene as? UIWindowScene else { return }
+        window = UIWindow(windowScene: s)
         window?.rootViewController = MainController()
         window?.makeKeyAndVisible()
-        return true
     }
 }
 
@@ -68,7 +70,12 @@ final class MainController: UIViewController, WKUIDelegate, WKNavigationDelegate
     private func call(_ n: String, _ a: [Any]) -> Any {
         let fm = FileManager.default, cel = Engine.dir("cel"), logs = Engine.dir("logs")
         switch n {
-        case "ready": ready = true; status()
+        case "ready":
+            ready = true; status()
+            #if targetEnvironment(simulator)      // chỉ để chạy thử tự động khi build
+            if CommandLine.arguments.contains("-panel"), presentedViewController == nil { present(AutoPanel(mini), animated: false) }
+            if CommandLine.arguments.contains("-log"), engine.recName == nil { _ = engine.startLog() }
+            #endif
         case "config":
             guard let d = (a.first as? String)?.data(using: .utf8), let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { break }
             let p = (o["period"] as? NSNumber)?.doubleValue ?? 2
