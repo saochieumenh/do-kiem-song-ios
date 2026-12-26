@@ -3,6 +3,13 @@
 set -ex
 APP=out/Build/Products/Release-iphonesimulator/DoKiemSong.app ID=vn.gialai.dokiemsong
 mkdir -p kq
+# Phần đọc chữ chạy bằng Vision của macOS, cùng mã nguồn với app
+swiftc -O App/Ocr.swift test/ocr/main.swift -o out/ocr
+for i in 1 2; do out/ocr test/man-hinh-$i.jpg > kq/chu-$i.txt; cat kq/chu-$i.txt; done
+gui() {   # gửi ảnh, nếu máy giả lập không đọc được ảnh thì gửi chữ đã đọc ở trên
+  python3 test/gui_anh.py test/man-hinh-$1.jpg || true; sleep 5
+  if ! grep -q "Cell" "$DATA/Documents/logs/debug.txt" || [ "$TEXT" = 1 ]; then TEXT=1; echo "KQ: gửi chữ $1"; python3 test/gui_anh.py kq/chu-$1.txt || true; fi
+}
 DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];l=[(k,x['udid']) for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')];print(sorted(l)[-1][1])")
 xcrun simctl bootstatus "$DEV" -b
 xcrun simctl install "$DEV" "$APP"
@@ -11,18 +18,18 @@ xcrun simctl location "$DEV" set 14.0062,108.0071
 DATA=$(xcrun simctl get_app_container "$DEV" $ID data)
 mkdir -p "$DATA/Documents/cel" && cp test/mau-4G.txt "$DATA/Documents/cel/4G.cel"
 xcrun simctl launch "$DEV" $ID -log; sleep 12
-python3 test/gui_anh.py test/man-hinh-1.jpg; sleep 6
+gui 1; sleep 6
 xcrun simctl io "$DEV" screenshot kq/1.png
 # Đưa app xuống nền rồi mới gửi ảnh cell thứ hai, giống lúc đang mở Field Test
 xcrun simctl launch "$DEV" com.apple.Preferences; sleep 8
-python3 test/gui_anh.py test/man-hinh-2.jpg || true; sleep 8
+gui 2; sleep 8
 xcrun simctl io "$DEV" screenshot kq/2-nen.png
-cp "$DATA"/Documents/logs/*.jsonl kq/
+cp "$DATA"/Documents/logs/* kq/; cat "$DATA/Documents/logs/debug.txt"
 xcrun simctl launch "$DEV" $ID; sleep 4
 xcrun simctl io "$DEV" screenshot kq/3.png
 xcrun simctl terminate "$DEV" $ID
 xcrun simctl launch "$DEV" $ID -panel; sleep 8
-python3 test/gui_anh.py test/man-hinh-2.jpg; sleep 6
+gui 2; sleep 6
 xcrun simctl io "$DEV" screenshot kq/4-bang.png
 python3 - <<'P'
 import glob, json

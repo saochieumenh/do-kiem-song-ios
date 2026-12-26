@@ -53,7 +53,10 @@ final class AutoPanel: UIViewController {
         let e = Engine.shared
         func ago(_ d: Date?) -> Int? { d.map { Int(-$0.timeIntervalSinceNow) } }
         if let r = ago(e.lastRead), r < 60 { state.text = "Đã đọc được cell cách đây \(r) giây."; state.textColor = .systemGreen }
-        else if let f = ago(e.lastFrame), f < 10 { state.text = "Đang đọc màn hình, chưa thấy Field Test."; state.textColor = .systemOrange }
+        else if let f = ago(e.lastFrame), f < 10 { 
+            // Hiện vài dòng đọc được để biết vì sao chưa nhận ra Field Test; bỏ dòng có số điện thoại
+            let l = e.lastText.split(separator: "\n").filter { !$0.contains("Phone") && !$0.contains("+") }.prefix(6).joined(separator: " | ")
+            state.text = "Đang đọc màn hình, chưa thấy Field Test." + (l.isEmpty ? " Không đọc được chữ nào. " + Reader.shared.error : "\nChữ đọc được: " + l); state.textColor = .systemOrange }
         else { state.text = Reader.shared.error.isEmpty ? "Chưa bật đọc màn hình." : "Lỗi đọc màn hình: " + Reader.shared.error; state.textColor = .secondaryLabel }
     }
 }

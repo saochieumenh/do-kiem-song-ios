@@ -1,6 +1,5 @@
 import Network
 import UIKit
-import Vision
 
 /// Nhận ảnh màn hình từ phần mở rộng ghi màn hình và đọc chữ.
 final class Reader {
@@ -36,22 +35,16 @@ final class Reader {
     }
 
     private func read(_ jpg: Data) {
-        let r = VNRecognizeTextRequest()
-        r.recognitionLevel = .accurate
-        r.recognitionLanguages = ["en-US"]
-        r.usesLanguageCorrection = false
-        do { try VNImageRequestHandler(data: jpg).perform([r]); error = "" } catch {
-            self.error = error.localizedDescription
-            r.recognitionLevel = .fast               // chế độ nhẹ hơn, phòng khi iOS hạn chế xử lý ở nền
-            guard (try? VNImageRequestHandler(data: jpg).perform([r])) != nil else { return }
-        }
-        // Ghép các mẩu chữ cùng hàng, để mỗi nhãn đứng ngay trước số của nó
-        var rows: [(y: CGFloat, items: [(CGFloat, String)])] = []
-        for o in (r.results ?? []).sorted(by: { $0.boundingBox.midY > $1.boundingBox.midY }) {
-            guard let t = o.topCandidates(1).first?.string else { continue }
-            if let l = rows.last, abs(l.y - o.boundingBox.midY) < 0.012 { rows[rows.count - 1].items.append((o.boundingBox.minX, t)) } else { rows.append((o.boundingBox.midY, [(o.boundingBox.minX, t)])) }
-        }
-        let text = rows.map { $0.items.sorted { $0.0 < $1.0 }.map { $0.1 }.joined(separator: " ") }.joined(separator: "\n")
-        DispatchQueue.main.async { Engine.shared.fieldTest(text) }
+        var text: String?
+        #if targetEnvironment(simulator)      // máy giả lập trên GitHub có thể không chạy được Vision
+        if jpg.starts(with: Data("TXT".utf8)) { text = String(decoding: jpg.dropFirst(3), as: UTF8.self) }
+        #endif
+        if text == nil { (text, error) = ocrRows(jpg) }
+        #if targetEnvironment(simulator)
+        let u = Engine.dir("logs").appendingPathComponent("debug.txt")
+        try? ((try? String(contentsOf: u, encoding: .utf8)) ?? "").appending("== \(jpg.count) byte, lỗi: \(error)\n\(text ?? "nil")\n").write(to: u, atomically: true, encoding: .utf8)
+        #endif
+        guard let t = text else { return }
+        DispatchQueue.main.async { Engine.shared.fieldTest(t) }
     }
 }

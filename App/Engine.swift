@@ -13,7 +13,7 @@ final class Engine: NSObject, CLLocationManagerDelegate {
     var onSample: ((String, [String: Any]) -> Void)?
     var onStatus: (() -> Void)?
     private(set) var recName: String?, recCount = 0, recSince = Date()
-    private(set) var lastRead: Date?, lastFrame: Date?, readFail = ""
+    private(set) var lastRead: Date?, lastFrame: Date?, lastText = ""
     var period = 2.0
 
     private let q = DispatchQueue(label: "engine")
@@ -70,7 +70,7 @@ final class Engine: NSObject, CLLocationManagerDelegate {
 
     /// Chữ đọc được từ một ảnh màn hình (gọi trên main).
     func fieldTest(_ text: String) {
-        lastFrame = Date()
+        lastFrame = Date(); lastText = text
         q.async {
             let r = self.js.objectForKeyedSubscript("readScreen").call(withArguments: [text])?.toString() ?? "null"
             guard let d = r.data(using: .utf8), let c = (try? JSONSerialization.jsonObject(with: d, options: .fragmentsAllowed)) as? [String: Any] else { return }

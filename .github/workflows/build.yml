@@ -14,7 +14,7 @@ jobs:
       - if: always()
         run: |
           gh release view kiem-tra >/dev/null 2>&1 || gh release create kiem-tra --prerelease --title "Kết quả chạy thử" --notes "Ảnh và log từ iPhone giả lập, dùng cellfile giả."
-          gh release upload kiem-tra kq/* --clobber
+          tar czf kq.tgz kq && gh release upload kiem-tra kq.tgz --clobber
   ipa:
     runs-on: macos-latest
     timeout-minutes: 25
