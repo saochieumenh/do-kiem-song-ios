@@ -36,7 +36,7 @@ final class Engine: NSObject, CLLocationManagerDelegate {
             if let s = try? String(contentsOf: www.appendingPathComponent(f), encoding: .utf8) { js.evaluateScript(s) }
         }
         // Cellfile có sẵn được ghép vào file cài sau khi build, chép ra lần đầu mở app
-        for t in ["3G.cel", "4G.cel", "5G.cel"] {
+        for t in ["3G.cel", "4G.cel", "5G.cel", "de-xuat.json"] {
             let to = Engine.dir("cel").appendingPathComponent(t)
             if !FileManager.default.fileExists(atPath: to.path) { try? FileManager.default.copyItem(at: www.appendingPathComponent("cel").appendingPathComponent(t), to: to) }
         }

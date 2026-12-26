@@ -27,15 +27,17 @@
  </section>
  <section id="p-sig" class="page pad"><div id="sig"></div><canvas id="chart" height="150"></canvas><div id="nb"></div></section>
  <section id="p-log" class="page pad"><h1>Nhật ký đo</h1><div id="logs"></div></section>
+ <section id="p-opt" class="page pad"><h1>Tối ưu vùng phủ</h1><div id="opt"></div></section>
  <section id="p-set" class="page pad"><h1>Cài đặt</h1><div id="set"></div></section>
 </main>
 <nav>
  <button data-p="map" class="on"><svg viewBox="0 0 24 24"><path d="M9 4L3 6.5v13L9 17l6 3 6-2.5v-13L15 7 9 4zM9 4v13M15 7v13"/></svg>Bản đồ</button>
  <button data-p="sig"><svg viewBox="0 0 24 24"><path d="M4 20v-4M9.3 20v-8M14.6 20V8M20 20V4"/></svg>Thông số</button>
  <button data-p="log"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Nhật ký</button>
+ <button data-p="opt"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 20l5-9 3 4 2.5-4L20 20"/><path d="M12 3v3M8.5 4.5a5 5 0 0 0 0 0M15.5 4.5l-1.5 1.5M8.5 4.5L10 6"/></svg>Tối ưu</button>
  <button data-p="set"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Cài đặt</button>
 </nav>
 <div id="find" hidden><div class="bar"><input id="q" type="search" placeholder="Tên cell, tên trạm, mã CSHT, eNodeB ID hoặc PCI" autocomplete="off"><button id="qx">Đóng</button></div><div id="qr"></div></div>
 <div id="toast" hidden></div>
-<script src="lib/leaflet.js"></script><script src="core.js"></script><script src="basemap.js"></script><script src="trail.js"></script><script src="native.js"></script><script src="app.js"></script>
+<script src="lib/leaflet.js"></script><script src="core.js"></script><script src="basemap.js"></script><script src="trail.js"></script><script src="opt.js"></script><script src="optui.js"></script><script src="native.js"></script><script src="app.js"></script>
 </body></html>

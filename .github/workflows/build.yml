@@ -25,5 +25,5 @@ jobs:
       - run: |
           mkdir -p Payload && cp -R out/Build/Products/Release-iphoneos/DoKiemSong.app Payload/
           zip -qry DoKiemSong.ipa Payload
-          gh release view v2.1 >/dev/null 2>&1 || gh release create v2.1 --title "Đo Kiểm Sóng 2.1" --notes "File cài iPhone chưa ký, cài bằng Sideloadly."
-          gh release upload v2.1 DoKiemSong.ipa --clobber
+          gh release view v2.2 >/dev/null 2>&1 || gh release create v2.2 --title "Đo Kiểm Sóng 2.2" --notes "File cài iPhone chưa ký, cài bằng Sideloadly."
+          gh release upload v2.2 DoKiemSong.ipa --clobber

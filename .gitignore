@@ -4,5 +4,6 @@ Payload/
 *.xcodeproj/
 .DS_Store
 *.cel
+de-xuat.json
 kq/
 kq.tgz
