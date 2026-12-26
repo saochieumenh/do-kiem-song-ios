@@ -32,9 +32,7 @@ final class Engine: NSObject, CLLocationManagerDelegate {
     func start() {
         js.exceptionHandler = { _, e in NSLog("core.js: %@", e?.toString() ?? "") }
         let www = Bundle.main.bundleURL.appendingPathComponent("www")
-        for f in ["core.js", "native-core.js"] {
-            if let s = try? String(contentsOf: www.appendingPathComponent(f), encoding: .utf8) { js.evaluateScript(s) }
-        }
+        loadScripts()
         // Cellfile có sẵn được ghép vào file cài sau khi build, chép ra lần đầu mở app
         for t in ["3G.cel", "4G.cel", "5G.cel", "de-xuat.json"] {
             let to = Engine.dir("cel").appendingPathComponent(t)
@@ -46,6 +44,12 @@ final class Engine: NSObject, CLLocationManagerDelegate {
         lm.pausesLocationUpdatesAutomatically = false
         lm.requestWhenInUseAuthorization()
         schedule()
+    }
+
+    /// Nạp lại phần tính toán, gọi cả khi app vừa cập nhật gói mới.
+    func loadScripts() {
+        let l = ["core.js", "native-core.js"].map { Updater.shared.file($0) }
+        q.async { for f in l { if let s = try? String(contentsOf: f, encoding: .utf8) { self.js.evaluateScript(s) } } }
     }
 
     func reloadCells() {

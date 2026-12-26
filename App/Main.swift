@@ -49,8 +49,18 @@ final class MainController: UIViewController, WKUIDelegate, WKNavigationDelegate
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             Reader.shared.start(); self?.engine.resume(); self?.status(); self?.run("onResumeApp()")
         }
-        web.load(URLRequest(url: URL(string: "dks://app/index.html")!))
+        Updater.shared.bao = { [weak self] o in guard let s = self else { return }; s.run("window.onUpdate&&onUpdate(\(s.json(o)))") }
+        Updater.shared.napLai = { [weak self] in self?.engine.loadScripts(); self?.engine.reloadCells(); self?.nap() }
+        nap()
     }
+
+    /// Nạp giao diện. Gói vừa cập nhật mà 25 giây chưa chạy thì quay về bản cũ.
+    private func nap() {
+        ready = false; lan += 1; let k = lan
+        web.load(URLRequest(url: URL(string: "dks://app/index.html")!))
+        if Updater.shared.dangThu { DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self] in if let s = self, s.lan == k, !s.ready { Updater.shared.quaGio() } } }
+    }
+    private var lan = 0, daThu = false
 
     private func run(_ s: String) { if ready { web.evaluateJavaScript(s) } }
     private func json(_ v: Any) -> String { (try? JSONSerialization.data(withJSONObject: v, options: .fragmentsAllowed)).flatMap { String(data: $0, encoding: .utf8) } ?? "null" }
@@ -72,16 +82,25 @@ final class MainController: UIViewController, WKUIDelegate, WKNavigationDelegate
         let fm = FileManager.default, cel = Engine.dir("cel"), logs = Engine.dir("logs")
         switch n {
         case "ready":
-            ready = true; status()
+            ready = true; Updater.shared.moDuoc(); status()
             #if targetEnvironment(simulator)      // chỉ để chạy thử tự động khi build
             if CommandLine.arguments.contains("-panel"), presentedViewController == nil { present(AutoPanel(mini), animated: false) }
             if CommandLine.arguments.contains("-log"), engine.recName == nil { _ = engine.startLog() }
+            if CommandLine.arguments.contains("-capnhat") {
+                run("document.querySelector('nav [data-p=set]').click();document.getElementById('upd').scrollIntoView()")
+                if !daThu { daThu = true; run("setTimeout(function(){document.querySelector('#upd [data-u=xem]').click();setTimeout(function(){var b=document.querySelector('#upd [data-u=goi]');if(b)b.click()},2000)},500)") }
+            }
             #endif
         case "config":
             guard let d = (a.first as? String)?.data(using: .utf8), let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { break }
             let p = (o["period"] as? NSNumber)?.doubleValue ?? 2
             if p != engine.period { engine.period = p; engine.schedule() }
             UIApplication.shared.isIdleTimerDisabled = o["awake"] as? Bool ?? true
+        case "updInfo": return json(Updater.shared.tinhTrang)
+        case "updCheck": Updater.shared.kiemTra()
+        case "updGet": Updater.shared.taiGoi()
+        case "updReset": DispatchQueue.main.async { Updater.shared.veBanGoc() }
+        case "openPage": if let s = a.first as? String, s.hasPrefix(Updater.trang), let u = URL(string: s) { UIApplication.shared.open(u) }
         case "setCell": engine.setManual(a.first as? [String: Any])
         case "startAuto":
             let v = AutoPanel(mini)
@@ -130,8 +149,8 @@ final class MainController: UIViewController, WKUIDelegate, WKNavigationDelegate
     // MARK: Nạp giao diện, cellfile và log từ trong máy
     func webView(_ w: WKWebView, start task: WKURLSchemeTask) {
         let p = task.request.url!.pathComponents.filter { $0 != "/" }
-        var f = Bundle.main.bundleURL.appendingPathComponent("www")
-        if p.count == 2, p[0] == "cel" || p[0] == "log" { f = Engine.dir(p[0] == "cel" ? "cel" : "logs").appendingPathComponent(p[1]) } else { p.filter { $0 != ".." }.forEach { f.appendPathComponent($0) } }
+        var f = Updater.shared.file(p.filter { $0 != ".." }.joined(separator: "/"))
+        if p.count == 2, p[0] == "cel" || p[0] == "log" { f = Engine.dir(p[0] == "cel" ? "cel" : "logs").appendingPathComponent(p[1]) }
         let mime = ["html": "text/html", "js": "text/javascript", "css": "text/css", "png": "image/png"][f.pathExtension] ?? "application/octet-stream"
         let d = try? Data(contentsOf: f)
         task.didReceive(HTTPURLResponse(url: task.request.url!, statusCode: d == nil ? 404 : 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": mime + (mime.hasPrefix("text") ? "; charset=utf-8" : ""), "Cache-Control": "no-store"])!)

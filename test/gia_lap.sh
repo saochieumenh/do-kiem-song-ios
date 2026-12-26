@@ -50,3 +50,18 @@ print('KQ:', seen)
 assert all(k[6] for k in seen), 'mất vị trí'
 assert [k[:6] for k in seen] == [(102400011, 100, -92, 4999, 1300, 16.4), (102400012, 101, -104, 4999, 1300, 16.4)], seen
 P
+
+# Cập nhật trong app: ký một kho giả, tải gói 99, rồi thử một gói hỏng phải tự quay về
+xcrun simctl terminate "$DEV" $ID
+python3 test/kho_gia.py "$APP/www" "$DATA/Documents/kho" 99 tot; PUB=$(openssl ec -in out/khoa.pem -pubout -outform DER | base64 | tr -d '\n')
+xcrun simctl launch "$DEV" $ID -capnhat -kho "file://$DATA/Documents/kho/" "$PUB"; sleep 14
+xcrun simctl io "$DEV" screenshot kq/5-cap-nhat.png
+P="$DATA/Library/Application Support"; ls "$P"; echo "KQ gói:" $(cat "$P/goi-99/ban.json")
+xcrun simctl terminate "$DEV" $ID; python3 test/kho_gia.py "$APP/www" "$DATA/Documents/kho" 100 hong
+xcrun simctl launch "$DEV" $ID -capnhat -kho "file://$DATA/Documents/kho/" "$PUB"; sleep 45
+xcrun simctl io "$DEV" screenshot kq/6-goi-hong.png
+test ! -e "$P/goi-100" && echo "KQ: gói hỏng đã bị bỏ"
+python3 test/kho_gia.py "$APP/www" "$DATA/Documents/kho" 101 sua; xcrun simctl terminate "$DEV" $ID
+xcrun simctl launch "$DEV" $ID -capnhat -kho "file://$DATA/Documents/kho/" "$PUB"; sleep 12
+xcrun simctl io "$DEV" screenshot kq/7-sai-chu-ky.png
+test ! -e "$P/goi-101" && echo "KQ: không nhận gói sai chữ ký"
