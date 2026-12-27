@@ -1,7 +1,7 @@
 /* Đăng nhập, audit trạm, phiếu gửi admin tỉnh, quản lý tài khoản, lịch sử và Excel. */
 window.PhieuUI = function (X) {
 'use strict';
-var C = window.Core, A = window.Audit, M = X.may, E = C.esc, $ = X.$, km = X.km, man = 'vao', p = null, xem = null, ds = null, loc = '', tam = null, hen = null, giay = null, lon = null, nho = {}, dangAnh = 0, khoaDs = '';
+var C = window.Core, A = window.Audit, M = X.may, E = C.esc, $ = X.$, km = X.km, man = 'vao', p = null, xem = null, ds = null, loc = '', tam = null, hen = null, giay = null, lon = null, nho = {}, dangAnh = 0, khoaDs = '', choVi = null;
 var TT = { nhap: ['Bản nháp', '#5a6b7b'], cho: ['Chờ gửi', '#a87c00'], gui: ['Đang gửi dở', '#a87c00'], moi: ['Chờ duyệt', '#0b5cab'], duyet: ['Đã duyệt', '#0b7a3b'], tra: ['Trả lại', '#c4530a'] }, LOAI = { audit: 'Audit trạm', pakh: 'Xử lý PAKH' };
 var LAM = ['Chỉnh tilt', 'Chỉnh azimuth', 'Chỉnh độ cao anten', 'Sửa cáp, đầu nối', 'Thay hoặc sửa thiết bị', 'Khởi động lại thiết bị', 'Hướng dẫn khách tại nhà', 'Chuyển đơn vị khác xử lý'];
 function gio(t) { return t ? C.stamp(t).slice(8, 10) + '/' + C.stamp(t).slice(5, 7) + '/' + C.stamp(t).slice(0, 4) + ' ' + C.stamp(t).slice(11, 16) : ''; }
@@ -66,8 +66,8 @@ function taiDs(truoc) {
 /* ================= Audit trạm: chọn trạm ================= */
 function veChonTram(e) {
   tieu('Audit trạm'); if (!M.la('ktv')) { e.innerHTML = '<p class="sub">Phần này dành cho tài khoản kỹ thuật viên hiện trường.</p>'; return; }
-  var pos = X.S.last && X.S.last.pos, l = pos ? X.S.sites.map(function (s) { return { s: s, d: C.dist(pos, s) }; }).sort(function (a, b) { return a.d - b.d; }).slice(0, 6) : [];
-  e.innerHTML = '<div class="box"><b>Trạm gần chỗ anh chị đang đứng</b>' + (l.length ? l.map(function (x, i) { return '<button class="row" data-s="' + i + '"><b>' + E(tenTram(x.s)) + '</b><div class="sub">' + E([x.s.cells[0].csht, 'cách ' + km(x.d)].filter(Boolean).join(', ')) + '</div></button>'; }).join('') : '<p class="sub">Chưa có vị trí GPS.</p>') + '<div class="btns">' + nut('stm', 'Tìm trạm khác') + '</div></div><p class="sub">So thông số trong cellfile với thực tế, chụp ảnh rồi gửi phiếu về admin tỉnh. Làm được khi mất mạng, phiếu tự gửi khi có mạng.</p>';
+  var pos = X.S.last && X.S.last.pos; choVi = pos || {}; var l = pos ? X.S.sites.map(function (s) { return { s: s, d: C.dist(pos, s) }; }).sort(function (a, b) { return a.d - b.d; }).slice(0, 6) : [];
+  e.innerHTML = '<div class="box"><b>Trạm gần chỗ anh chị đang đứng</b>' + (l.length ? l.map(function (x, i) { return '<button class="row" data-s="' + i + '"><b>' + E(tenTram(x.s)) + '</b><div class="sub">' + E([x.s.cells[0].csht, 'cách ' + km(x.d)].filter(Boolean).join(', ')) + '</div></button>'; }).join('') : '<p class="sub">' + (pos ? 'Chưa có cellfile của tỉnh.' : 'Đang chờ vị trí GPS, danh sách sẽ tự hiện.') + '</p>') + '<div class="btns">' + nut('stm', 'Tìm trạm khác') + '</div></div><p class="sub">So thông số trong cellfile với thực tế, chụp ảnh rồi gửi phiếu về admin tỉnh. Làm được khi mất mạng, phiếu tự gửi khi có mạng.</p>';
   moiCai('[data-s]', function (b) { b.onclick = function () { audit(l[+b.dataset.s].s); }; }); on('stm', function () { X.page('map'); $('bFind').click(); });
 }
 function tenTram(s) { return s.cells[0].site || X.shortName(s.cells[0]); }
@@ -142,7 +142,7 @@ function doToaDo() {
     if (!l.length) { X.toast('Chưa có vị trí GPS, ra chỗ thoáng rồi thử lại'); giu(); return; } var best = Math.min.apply(null, l.map(function (x) { return x.acc; })); if (best > 25) { X.toast('GPS còn sai số ' + Math.round(best) + ' m, ra chỗ thoáng rồi đo lại'); giu(); return; }
     l = l.filter(function (x) { return x.acc <= best * 1.5; }); var tb = function (k) { return l.reduce(function (a, b) { return a + b[k]; }, 0) / l.length; }, d = q.nd.td; d.lat = +tb('lat').toFixed(6); d.lon = +tb('lon').toFixed(6); d.acc = best; d.lech = C.dist(d, { lat: q.nd.lat0, lon: q.nd.lon0 }); d.kq = d.lech > 30 ? 'sai' : 'dung'; luu(); giu(); }, 1000);
 }
-function mau(a) { var q = a && a.pos; if (gom && q && Date.now() - a.t < 10000) gom.push({ lat: q.lat, lon: q.lon, acc: q.acc || 50 }); if (lon && lon.ve) lon.ve(); }
+function mau(a) { var q = a && a.pos; if (gom && q && Date.now() - a.t < 10000) gom.push({ lat: q.lat, lon: q.lon, acc: q.acc || 50 }); if (lon && lon.ve) lon.ve(); if (q && man === 'audit' && M.la('ktv') && $('p-ql').classList.contains('on') && choVi && (choVi.lat == null || C.dist(choVi, q) > 100)) giu(); }
 
 /* ---------- Hướng anten: la bàn, hoặc theo chỗ đứng trước mặt anten ---------- */
 function dongLaBan() { $('chup').hidden = true; $('chup').innerHTML = ''; if (lon && lon.tat) lon.tat(); lon = null; }
