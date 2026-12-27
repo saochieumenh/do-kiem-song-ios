@@ -1,14 +1,14 @@
 /* Màn hình Tối ưu: chọn log, danh sách vùng cần xử lý, xem trên bản đồ kèm mặt cắt địa hình, xuất báo cáo. */
 window.OptUI = function (X) {
 'use strict';
-var C = window.Core, O = window.Opt, E = C.esc, $ = X.$, map = X.map, km = X.km, res = null, ter = null, plan = null, busy = false, pickd = null, kind = '', names = '';
+var C = window.Core, O = window.Opt, E = C.esc, $ = X.$, map = X.map, km = X.km, res = null, ter = null, plan = null, busy = false, pickd = null, kind = '', names = '', dia = null;
 var TYPE = { hole: ['Lõm sóng', '#d3202a'], weak: ['Sóng yếu', '#f0701a'], cross: ['Chéo sector', '#7a2fb5'], over: ['Phủ chéo vùng', '#0b5cab'], noise: ['Nhiễu chồng lấn', '#a87c00'] };
 map.createPane('opt').style.zIndex = 440; map.getPane('opt').style.pointerEvents = 'none';
 var svg = L.svg({ padding: 0.3, pane: 'opt' }), layer = L.layerGroup().addTo(map);
 
 function data() {
   return ter || (ter = Promise.all([fetch('terrain.bin').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { return new O.Terrain(b); }).catch(function () { ter = null; return null; }),
-    X.readFile('cel/de-xuat.json').then(JSON.parse).catch(function () { return []; })]).then(function (a) { plan = a[1]; return a[0]; }));
+    X.readFile('cel/de-xuat.json').then(JSON.parse).catch(function () { return []; })]).then(function (a) { plan = a[1]; dia = a[0]; return a[0]; }));
 }
 /* Tên nơi gần nhất từ địa danh của bản đồ trong máy. */
 function place(p) { var best = null, bd = 6000; MapData.labels().forEach(function (l) { if (Math.abs(l[2] - p.lat) > 0.06 || Math.abs(l[1] - p.lon) > 0.06) return; var d = C.dist(p, { lat: l[2], lon: l[1] }); if (d < bd) { bd = d; best = l; } }); return best ? (bd < 700 ? '' : 'Cách ' + km(bd) + ' từ ') + best[0] : ''; }
@@ -20,7 +20,7 @@ function note(c) { return O.moran(c) ? ' Đây là cell dùng chung với MobiFo
 
 /* Lý do địa hình: đồi nào chắn giữa trạm và vùng yếu. */
 function block(c, p) {
-  if (!res.T || !res.T.has(p)) return null; var h = c.h > 3 ? c.h : 30, l = O.link(res.T, c, h, c.band, p); if (l.ob.i < 0 || l.ob.loss < 3) return null;
+  var res = { T: dia }; if (!res.T || !res.T.has(p)) return null; var h = c.h > 3 ? c.h : 30, l = O.link(res.T, c, h, c.band, p); if (l.ob.i < 0 || l.ob.loss < 3) return null;
   var pr = res.T.profile(c, p), q = pr[l.ob.i]; return { d: q.d, z: Math.round(q.z), over: Math.round(l.ob.over), loss: Math.round(l.ob.loss) };
 }
 function options(x) {        // danh sách việc cần làm, theo thứ tự nên thử
@@ -156,5 +156,8 @@ function kml() {
   o += '<Folder><name>Trạm mới đề xuất</name>'; res.items.forEach(function (x) { var s = x.fix && x.fix.site; if (!s || seen[s.id]) return; seen[s.id] = 1; o += '<Placemark><name>' + E('Trạm mới ' + s.id) + '</name><styleUrl>#new</styleUrl><description>' + E(options(x).filter(function (a) { return a.site; })[0].d) + '</description><Point><coordinates>' + s.lon + ',' + s.lat + '</coordinates></Point></Placemark>'; });
   return o + '</Folder></Document></kml>';
 }
-return { render: render, clear: clear, terrain: data, planned: function () { return plan || []; }, place: place, cho: cho };
+return { render: render, clear: clear, terrain: data, planned: function () { return plan || []; }, place: place, cho: cho, stamp: stamp,
+  /* Chạy phân tích Tối ưu trên một danh sách điểm đo, kèm lời giải thích và phương án cho từng vùng. */
+  phanTich: async function (list) { var T = await data(), o = new O.Optimizer(list, X.S.cells, T, { planned: plan, road: MapData.road }); await MapData.load(o.bins.filter(function (b) { return b.weak; }), 2800); try { var r = await o.run(); r.items.forEach(function (x) { x.why = why(x); x.viec = options(x); }); return r; } finally { MapData.free(); } },
+  csv: function (r) { return '\uFEFF' + r.map(function (l) { return l.map(q).join(','); }).join('\r\n') + '\r\n'; } };
 };

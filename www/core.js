@@ -21,6 +21,26 @@ function levelOf(dbm) {
   for (var i = 0; i < CLASSES.length; i++) if (dbm >= CLASSES[i].min)
     return { color: CLASSES[i].color, label: CLASSES[i].label, idx: i };
 }
+/* Chất lượng (nhiễu): ưu tiên SINR; máy không báo SINR thì dùng RSRQ, 3G dùng Ec/No. */
+var QC = ['Rất sạch', 'Sạch', 'Nhiễu nhẹ', 'Nhiễu', 'Nhiễu nặng'], QT = { SINR: [20, 13, 5, 0], RSRQ: [-9, -11.5, -14, -17], 'Ec/No': [-6, -8, -11, -14] };
+function noiseOf(m) {
+  var w = m && m.r === 'WCDMA', k = m && m.snr != null && !w ? 'SINR' : w ? 'Ec/No' : 'RSRQ', x = !m ? null : k === 'SINR' ? m.snr : m.rsrq; if (x == null) return { idx: -1, color: '#7b8794', label: 'Chưa có số đo', name: k, v: null };
+  for (var i = 0; i < 4 && x < QT[k][i]; i++); return { idx: i, color: CLASSES[i].color, label: QC[i], name: k, v: x };
+}
+/* Nhận định nhiễu tại một điểm đo: cell cùng tần số mạnh gần bằng cell đang bắt, và cell trùng PCI chia 3 dư. */
+function interference(a) {
+  var m = a && a.main; if (!m) return null; var q = noiseOf(m), l = (a.neigh || []).filter(function (x) { return x.c.r === m.r && x.c.lvl != null && m.lvl != null && (x.c.arfcn == null || m.arfcn == null || x.c.arfcn === m.arfcn) && !(x.c.pci === m.pci && x.c.arfcn === m.arfcn && m.pci == null); });
+  var co = l.filter(function (x) { return x.c.lvl >= m.lvl - 6; }), m3 = m.r === 'WCDMA' ? [] : l.filter(function (x) { return x.c.lvl >= m.lvl - 10 && x.c.pci != null && m.pci != null && x.c.pci !== m.pci && x.c.pci % 3 === m.pci % 3; }), t;
+  function ten(x) { return x.m && x.m.cell ? x.m.cell.name : 'PCI ' + x.c.pci; }
+  if (q.idx < 0) t = 'Máy chưa báo SINR hoặc RSRQ.';
+  else if (q.idx < 2) t = 'Tín hiệu sạch, không có dấu hiệu nhiễu.';
+  else if (m.lvl != null && m.lvl < -110) t = 'Chất lượng kém vì sóng yếu, chưa kết luận là nhiễu.';
+  else if (co.length) t = 'Chồng lấn: ' + co.length + ' cell cùng tần số mạnh gần bằng cell đang bắt, mạnh nhất là ' + ten(co[0]) + '.';
+  else if (!(a.neigh || []).length) t = 'Sóng đủ mạnh mà chất lượng kém. Máy không báo cell lân cận nên chưa chỉ ra được cell gây nhiễu.';
+  else t = 'Sóng đủ mạnh, không thấy cell cùng tần số nào lấn. Có thể do tải cao hoặc nhiễu ngoài.';
+  if (m3.length && q.idx >= 2) t += ' ' + ten(m3[0]) + ' trùng PCI chia 3 dư ' + m.pci % 3 + ' với cell đang bắt.';
+  return { q: q, co: co, mod3: m3, text: t, bad: q.idx >= 3 && !(m.lvl != null && m.lvl < -110) };
+}
 function num(s) { if (s == null) return null; s = String(s).trim(); if (!s) return null; var v = Number(s); return isFinite(v) ? v : null; }
 function bandOf(tech, arfcn) {
   if (arfcn == null) return null;
@@ -336,6 +356,6 @@ function parseShortcutLog(text, index) {
 }
 
 root.Core = { fixOcr: fixOcr, parseFieldTest: parseFieldTest, parseShortcutLog: parseShortcutLog, parseCel: parseCel, Index: Index, analyze: analyze, dist: dist, bearing: bearing, dest: dest, angDiff: angDiff, geometry: geometry,
-  levelOf: levelOf, CLASSES: CLASSES, bandOf: bandOf, toCsv: toCsv, toKml: toKml, summarize: summarize, idText: idText, stamp: stamp, esc: x };
+  levelOf: levelOf, noiseOf: noiseOf, interference: interference, QC: QC, CLASSES: CLASSES, bandOf: bandOf, toCsv: toCsv, toKml: toKml, summarize: summarize, idText: idText, stamp: stamp, esc: x };
 if (typeof module !== 'undefined') module.exports = root.Core;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -112,7 +112,7 @@ function drawLive() {
 /* Một điểm trên vết đo. Log đọc lại chỉ giữ dòng gốc (s), khi bấm vào điểm mới phân tích để đỡ tốn bộ nhớ. */
 function pointOf(a, line) {
   var p = a.pos, k = a.m && a.m.cell; if (!p) return null;
-  return { lat: p.lat, lon: p.lon, i: a.main ? C.levelOf(a.main.lvl).idx : -2, to: k ? [k.lat, k.lon] : null, s: line, a: line ? null : a };
+  return { lat: p.lat, lon: p.lon, i: a.main ? C.levelOf(a.main.lvl).idx : -2, j: a.main ? C.noiseOf(a.main).idx : -2, to: k ? [k.lat, k.lon] : null, s: line, a: line ? null : a };
 }
 function fit() {
   var a = S.last; if (!a || !a.pos) { toast('Chưa có vị trí GPS'); return; }
@@ -125,7 +125,7 @@ function fit() {
 window.onSample = function (raw) {
   if (!S.index) return;
   var a = C.analyze(raw, S.index), first = !S.last || !S.last.pos; S.last = a;
-  S.hist.push({ t: a.t, v: a.main ? a.main.lvl : null, n: a.nr ? a.nr.lvl : null }); while (S.hist.length && S.hist[0].t < a.t - 180000) S.hist.shift();
+  S.hist.push({ t: a.t, q: a.main ? C.noiseOf(a.main).v : null, v: a.main ? a.main.lvl : null, n: a.nr ? a.nr.lvl : null }); while (S.hist.length && S.hist[0].t < a.t - 180000) S.hist.shift();
   var id = a.main ? a.main.r + C.idText(a.main) : null;
   if (S.rec && !S.viewLog) { var rn = raw.recN == null ? S.rec.n + 1 : raw.recN; if (S.rec.sync) S.rec.miss = true; else if (rn > S.rec.n) { trail.add(pointOf(a)); S.rec.drawn++; } S.rec.n = rn; }
   drawLive();
@@ -138,7 +138,7 @@ window.onSample = function (raw) {
   }
   if (id && S.lastCell && id !== S.lastCell) toast('Đổi cell: ' + (a.m.cell && !a.m.siteOnly ? a.m.cell.name : (C.idText(a.main) || 'PCI ' + a.main.pci)));
   if (id) S.lastCell = id;
-  renderCard(); if ($('p-sig').classList.contains('on')) renderSig();
+  pa.sample(a); renderCard(); if ($('p-sig').classList.contains('on')) renderSig();
   renderRec();
 };
 function title(a) {
@@ -163,8 +163,9 @@ function renderCard() {
   var a = S.last, m = a && a.main, l = C.levelOf(m ? m.lvl : null), h = '';
   h += '<div class="v" style="background:' + (l.idx === 2 ? '#a87c00' : l.idx === 1 ? '#2f8a12' : l.idx === 3 ? '#c4530a' : l.color) + '"><b>' + (m && m.lvl != null ? m.lvl : '-') + '</b><span>dBm ' + (m ? (m.r === 'WCDMA' ? 'RSCP' : 'RSRP') : '') + '</span></div><div><div class="n">' + E(title(a)) + '</div>';
   if (m) {
-    h += '<div class="d">' + E([m.tech + (m.band ? ' ' + m.band : ''), (m.r === 'WCDMA' ? 'PSC ' : 'PCI ') + v(m.pci), m.r === 'LTE' ? 'SINR ' + v(m.snr) : ''].filter(Boolean).join(' · ')) + '</div>';
+    h += '<div class="d">' + E([m.tech + (m.band ? ' ' + m.band : ''), (m.r === 'WCDMA' ? 'PSC ' : 'PCI ') + v(m.pci), m.r === 'LTE' ? 'SINR ' + v(m.snr) : '', m.rsrq != null && (P.nhieu || m.snr == null) ? (m.r === 'WCDMA' ? 'Ec/No ' : 'RSRQ ') + m.rsrq : ''].filter(Boolean).join(' · ')) + '</div>';
     if (a.g) h += '<div class="d">' + E('Cách ' + km(a.g.d) + ' về hướng ' + huong(a.g.brg) + (beam(a) ? ', ' + beam(a) : '')) + '</div>';
+    var nh = C.interference(a); if (nh.q.idx >= 0 && (P.nhieu || nh.bad)) h += '<div class="d nh"><i style="background:' + nh.q.color + '"></i><b>' + E(nh.q.label) + '</b> ' + E(nh.text) + '</div>';
     notes(a).forEach(function (n) { h += '<div class="d alert">' + E(n) + '</div>'; });
   }
   h += '</div>';
@@ -191,6 +192,8 @@ function renderSig() {
     (a ? notes(a).map(function (n) { return '<div class="sub alert">' + E(n) + '</div>'; }).join('') : '') + '</div></div>';
   function grid(r) { return '<div class="g">' + r.map(function (x) { return '<div><span>' + E(x[0]) + '</span><b>' + E(v(x[1])) + '</b></div>'; }).join('') + '</div>'; }
   if (m) {
+    var nh = C.interference(a), nq = nh.q;
+    h += '<div class="box nbox"><div class="nd"><b>Nhiễu</b><span style="color:' + (nq.idx === 2 ? '#8a6500' : nq.color) + '">' + E(nq.label + (nq.v == null ? '' : ', ' + nq.name + ' ' + v(nq.v) + ' dB')) + '</span></div><div class="nt">' + C.CLASSES.slice().reverse().map(function (c, i) { return '<i style="background:' + c.color + '" class="' + (nq.idx === 4 - i ? 'on' : '') + '"></i>'; }).join('') + '</div><p class="sub">' + E(nh.text) + '</p></div>';
     var lte = m.r === 'LTE', w = m.r === 'WCDMA', k = !a.m.siteOnly && a.m.cell || {};
     h += grid([[w ? 'EcNo (dB)' : 'RSRQ (dB)', m.rsrq], ['SINR (dB)', m.snr], ['RSSI (dBm)', m.rssi], [w ? 'PSC' : 'PCI', m.pci], [w ? 'UARFCN' : m.r === 'NR' ? 'NR-ARFCN' : 'EARFCN', m.arfcn], ['Băng tần', m.band],
       [lte ? 'eNodeB ID' : m.r === 'NR' ? 'NCI' : 'CI', m.ci == null ? null : lte ? Math.floor(m.ci / 256) : w ? m.ci % 65536 : m.ci], [lte ? 'Cell ID' : 'Cách tra', lte ? (m.ci == null ? null : m.ci % 256) : a.m.how], [w ? 'LAC' : 'TAC', m.tac],
@@ -231,7 +234,7 @@ function siteSheet(s) {
 function pointSheet(a) {
   var m = a.main || {};
   sheet('<div class="sh"><div><b>' + E(title(a)) + '</b><div class="sub">' + E(C.stamp(a.t)) + '</div></div><button class="x">Đóng</button></div><div class="g" style="margin-top:12px">' +
-    [['RSRP/RSCP', m.lvl], ['RSRQ/EcNo', m.rsrq], ['SINR', m.snr], ['PCI/PSC', m.pci], ['Băng tần', m.band], ['Cách trạm', a.g ? km(a.g.d) : null]].map(function (x) { return '<div><span>' + x[0] + '</span><b>' + E(v(x[1])) + '</b></div>'; }).join('') + '</div>' + notes(a).map(function (n) { return '<p class="sub alert">' + E(n) + '</p>'; }).join(''));
+    [['RSRP/RSCP', m.lvl], ['RSRQ/EcNo', m.rsrq], ['SINR', m.snr], ['Nhiễu', C.noiseOf(m).label], ['PCI/PSC', m.pci], ['Băng tần', m.band], ['Cách trạm', a.g ? km(a.g.d) : null], ['ARFCN', m.arfcn], ['Công nghệ', m.tech]].map(function (x) { return '<div><span>' + x[0] + '</span><b>' + E(v(x[1])) + '</b></div>'; }).join('') + '</div>' + notes(a).map(function (n) { return '<p class="sub alert">' + E(n) + '</p>'; }).join(''));
 }
 function norm(s) { return String(s).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/Đ/g, 'D').replace(/[-_\s]+/g, ' ').trim(); }
 function search() {
@@ -255,12 +258,16 @@ function renderRec() {
   else if (S.rec) { var s = Math.max(0, Math.floor((Date.now() - S.rec.t) / 1000)); t = 'Dừng · ' + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2) + ' · ' + S.rec.n + ' điểm'; }
   b.querySelector('span').textContent = t;
 }
+function dongLog() { S.viewLog = null; trail.clear(); closeSheet(); renderRec(); if (S.rec) { S.rec.drawn = 0; replayRec(); } }
+function stopRec() { N.stopLog(); S.rec = null; renderRec(); }
+function startRec() {
+  trail.clear(); var n = N.startLog(); if (!n) { toast('Chưa ghi được log. Kiểm tra quyền Vị trí.'); return null; }
+  S.rec = { name: n, n: 0, t: Date.now(), drawn: 0 }; toast('Đang ghi. ' + (N.manual && !N.auto ? 'Hãy giữ màn hình sáng trong lúc ghi.' : N.auto ? 'Bấm Đo tự động rồi mở Field Test để ghi liên tục.' : 'Có thể tắt màn hình, app vẫn đo.')); renderRec(); return n;
+}
 $('bRec').onclick = function () {
-  if (S.viewLog) { S.viewLog = null; trail.clear(); closeSheet(); renderRec(); if (S.rec) { S.rec.drawn = 0; replayRec(); } return; }
+  if (S.viewLog) { dongLog(); return; }
   if (S.rec && Date.now() - S.rec.t < 1500) return;      // chạm hai lần liền: dịch vụ ghi chưa kịp chạy
-  if (S.rec) { N.stopLog(); S.rec = null; toast('Đã lưu log. Xem và xuất ở mục Nhật ký.'); }
-  else { trail.clear(); var n = N.startLog(); if (!n) { toast('Chưa ghi được log. Kiểm tra quyền Vị trí.'); return; } S.rec = { name: n, n: 0, t: Date.now(), drawn: 0 }; toast('Đang ghi. ' + (N.manual && !N.auto ? 'Hãy giữ màn hình sáng trong lúc ghi.' : N.auto ? 'Bấm Đo tự động rồi mở Field Test để ghi liên tục.' : 'Có thể tắt màn hình, app vẫn đo.')); }
-  renderRec();
+  if (S.rec) { stopRec(); toast('Đã lưu log. Xem và xuất ở mục Nhật ký.'); } else startRec();
 };
 /* Đọc log theo từng đợt ngắn để giao diện không bị đứng. from: bỏ qua số dòng đã đọc lần trước. */
 function readLog(name, from, full) {
@@ -392,7 +399,7 @@ if (N.manual) {
 function page(p) {
   document.querySelectorAll('.page').forEach(function (e) { e.classList.toggle('on', e.id === 'p-' + p); });
   document.querySelectorAll('nav button').forEach(function (e) { e.classList.toggle('on', e.dataset.p === p); });
-  if (p === 'sig') renderSig(); if (p === 'log') renderLogs(); if (p === 'opt') { opt.render(); den.render(); } if (p === 'set') renderSet(); if (p === 'map') map.invalidateSize();
+  if (p === 'sig') renderSig(); if (p === 'log') renderLogs(); if (p === 'opt') { opt.render(); den.render(); ss.render(); pci.render(); pa.render(); } if (p === 'set') renderSet(); if (p === 'map') map.invalidateSize();
 }
 document.querySelectorAll('nav button').forEach(function (b) { b.onclick = function () { page(b.dataset.p); }; });
 window.onBack = function () {
@@ -405,13 +412,19 @@ $('bNb').onclick = function () { P.nb = !P.nb; this.classList.toggle('on', P.nb)
 $('bFind').onclick = function () { $('find').hidden = false; $('q').focus(); search(); };
 $('qx').onclick = function () { $('find').hidden = true; }; $('q').oninput = search;
 $('bMe').classList.toggle('on', P.follow); $('bNb').classList.toggle('on', P.nb);
-$('legend').innerHTML = ['≥ -85', '≥ -95', '≥ -105', '≥ -115', '< -115'].map(function (t, i) { return '<div><i style="background:' + C.CLASSES[i].color + '"></i>' + E(t) + '</div>'; }).join('');
+function legend() {      // bấm để đổi cách tô vết đo: mức thu hoặc nhiễu
+  var q = !!P.nhieu; trail.mode(q ? 'j' : 'i');
+  $('legend').innerHTML = '<div class="lg"><button class="' + (q ? '' : 'on') + '">Mức thu</button><button class="' + (q ? 'on' : '') + '">Nhiễu</button></div>' + (q ? ['SINR ≥ 20', '≥ 13', '≥ 5', '≥ 0', '< 0'] : ['≥ -85 dBm', '≥ -95', '≥ -105', '≥ -115', '< -115']).map(function (t, i) { return '<div><i style="background:' + C.CLASSES[i].color + '"></i>' + E(t) + '</div>'; }).join('');
+  $('legend').querySelectorAll('button').forEach(function (b, i) { b.onclick = function () { P.nhieu = !!i; save(); legend(); renderCard(); }; });
+}
+legend();
 var XO = { $: $, N: N, S: S, map: map, base: base, km: km, toast: toast, readFile: readFile, readLog: readLog, sheet: sheet, closeSheet: closeSheet, page: page, shortName: shortName, sectorPts: sectorPts, unfollow: function () { P.follow = false; $('bMe').classList.remove('on'); } };
 var opt = OptUI(XO);
-XO.terrain = opt.terrain; XO.planned = opt.planned; XO.place = opt.place; XO.cho = opt.cho;
+XO.terrain = opt.terrain; XO.planned = opt.planned; XO.place = opt.place; XO.cho = opt.cho; XO.stamp = opt.stamp; XO.csv = opt.csv; XO.toiUu = opt.phanTich; XO.startRec = startRec; XO.stopRec = stopRec; XO.dongLog = dongLog;
+XO.muc = function (k) { document.querySelector('.seg [data-s=' + k + ']').click(); }; XO.soSanh = function (a, b) { XO.muc('ss'); page('opt'); $('p-opt').scrollTop = 0; return ss.mo(a, b); };
 XO.bar = function (t, off) { var e = $('lop'); e.hidden = false; e.querySelector('span').textContent = t; e.querySelector('button').onclick = function () { e.hidden = true; closeSheet(); off(); }; };
-var den = DenUI(XO);
-document.querySelectorAll('.seg button').forEach(function (b) { b.onclick = function () { document.querySelectorAll('.seg button').forEach(function (e) { e.classList.toggle('on', e === b); }); $('den').hidden = b.dataset.s !== 'den'; $('opt').hidden = b.dataset.s !== 'opt'; }; });
+var den = DenUI(XO), ss = SoSanhUI(XO), pci = PciUI(XO); XO.pci = pci; var pa = PhanAnhUI(XO);
+document.querySelectorAll('.seg button').forEach(function (b) { b.onclick = function () { document.querySelectorAll('.seg button').forEach(function (e) { e.classList.toggle('on', e === b); }); ['pa', 'den', 'opt', 'ss', 'pci'].forEach(function (k) { $(k).hidden = b.dataset.s !== k; }); }; });
 MapData.changed = function () { base.redraw(); if (names._map) names.draw(); };
 /* Bản đồ tự cập nhật theo chu kỳ, chỉ khi có mạng và không ghi log. */
 function mapAuto() { if (navigator.onLine === false || S.rec || !MapUpdate.due() || MapUpdate.busy()) return; MapUpdate.update(S.cells).then(function (r) { if (r && r.moi) toast('Bản đồ đã cập nhật dữ liệu ' + ngay(r.v)); }, function () { }).then(function () { if ($('p-set').classList.contains('on')) mapBox(); }); }
