@@ -22,9 +22,9 @@
     await anh('[data-f=toan][data-kho]'); await doi(function () { var i = document.querySelector('#ql .al img'); return i && i.naturalWidth; }, 'ảnh hiện trong phiếu'); ghi('ảnh', document.querySelector('#ql .al img').naturalWidth + ' điểm');
     document.querySelectorAll('#ql [data-c$=":dung"]').forEach(function (e) { if (/^s/.test(e.dataset.c)) return; }); for (var i = 0; ; i++) { var e = document.querySelector('#ql [data-c="s' + i + ':dung"]'); if (!e) break; if (i) e.click(); } document.querySelector('#ql [data-c="s0:sai"]').click(); $('az0').value = '123'; $('az0').dispatchEvent(new Event('input')); await anh('[data-f=s0][data-kho]'); await doi(function () { return document.querySelectorAll('#ql .al img').length === 2; }, 'ảnh thứ hai');
     document.querySelector('[data-lb="0"]').click(); await cho(1500); ghi('màn hình đo hướng', $('lb1').textContent + ' | ' + $('lb2').textContent); document.querySelector('#chup .x').click();
-    if (window.KIEM_DUNG) { ghi('DỪNG', 'chờ chụp ảnh thật'); return; }
     window.KIEM_GUI = async function () { $('pgu').click(); await doi(function () { return /Chờ duyệt, phiếu số 1/.test($('ql').innerText); }, 'gửi phiếu'); ghi('đã gửi', JSON.stringify(nhan.filter(function (x) { return x[0] !== 'GET' && x[1] !== 'vao'; }).map(function (x) { return [x[0], x[1].replace(/[0-9a-f]{32}/, 'id'), x[2], x[3]]; })));
       var cel = await (Native.readFile ? Native.readFile('cel/4G.cel') : fetch('/cel/4G.cel').then(function (x) { return x.text(); })); ghi('ghi cellfile', Native.ghiCel('4G', cel) + ', đọc lại ' + ((await (Native.readFile ? Native.readFile('cel/4G.cel') : fetch('/cel/4G.cel').then(function (x) { return x.text(); }))) === cel)); ghi('XONG', 'KIỂM TRA ĐẠT'); };
+    if (window.KIEM_DUNG) { ghi('DỪNG', 'chờ chụp ảnh thật'); return; }
     await window.KIEM_GUI();
   } catch (e) { ghi('HỎNG', e.message + ' ' + (e.stack || '').slice(0, 300)); }
   finally { if (window.KIEM_BAO) window.KIEM_BAO(kq.join('\n')); }
