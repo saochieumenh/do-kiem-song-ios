@@ -2,7 +2,7 @@
    duong: [{cls, name, p: [[x, y], …]}] tính bằng mét, gốc toạ độ ở nhà khách. */
 (function (root) {
 'use strict';
-var NOI = 12, DOAN = 45, R1 = 220, R2 = 500, HE = { trunk: 1.1, primary: 1, secondary: 1, tertiary: 1, unclassified: 1, residential: 1, service: 1.5, track: 3.5 };
+var NOI = 12, DOAN = 45, R1 = 130, R2 = 280, XA = 500, HE = { trunk: 1.1, primary: 1, secondary: 1, tertiary: 1, unclassified: 1, residential: 1, service: 1.5, track: 3.5 };
 var XE = { oto: /^(trunk|primary|secondary|tertiary|unclassified|residential)$/, may: /^(trunk|primary|secondary|tertiary|unclassified|residential|service|track)$/ };
 
 /* Mạng đường: nút và cạnh, mỗi cạnh dài tối đa 45 m. */
@@ -46,26 +46,28 @@ function tim(g, s, da) {
   }
   return { D: D, T: T, M: M };
 }
-function vung(x, y) { var d = Math.hypot(x, y); if (d < 60 || d > R2) return null; return (d > R1 ? 8 : 0) + Math.floor(((Math.atan2(x, y) * 180 / Math.PI + 382.5) % 360) / 45); }
+function vung(x, y) { var d = Math.hypot(x, y); if (d < 40 || d > R2) return null; return (d > R1 ? 8 : 0) + Math.floor(((Math.atan2(x, y) * 180 / Math.PI + 382.5) % 360) / 45); }
 /* Tuyến đi từ chỗ đường gần nhà nhất, qua các hướng có đường quanh nhà rồi quay về. dai: chiều dài tối đa, mét. */
 function vach(duong, o) {
-  o = o || {}; var xe = o.xe || 'may', max = o.dai || 3000, g = mang(duong, xe), n = g.x.length, s = -1, i, ds = 1e9; if (!n) return null;
+  o = o || {}; var xe = o.xe || 'may', max = o.dai || 1200, g = mang(duong, xe), n = g.x.length, s = -1, i, ds = 1e9; if (!n) return null;
   var co = {}, tu = new Int32Array(n).fill(-1);
   // bỏ các mẩu đường rời không nối với mạng: chọn nút gần nhà nhất thuộc cụm đủ dài
   var cum = []; for (i = 0; i < n; i++) if (tu[i] < 0) { var q = [i], L = 0; tu[i] = cum.length; while (q.length) { var u = q.pop(); g.ke[u].forEach(function (e) { L += e.d / 2; if (tu[e.v] < 0) { tu[e.v] = cum.length; q.push(e.v); } }); } cum.push(L); }
   for (i = 0; i < n; i++) { if (cum[tu[i]] < 250 || !g.ke[i].length) continue; var d = Math.hypot(g.x[i], g.y[i]) + (g.ke[i].every(function (e) { return e.c === 'track'; }) ? 60 : 0); if (d < ds) { ds = d; s = i; } }
-  if (s < 0 || Math.hypot(g.x[s], g.y[s]) > R2) return null;
-  for (i = 0; i < n; i++) if (tu[i] === tu[s]) { var v = vung(g.x[i], g.y[i]); if (v != null) (co[v] = co[v] || []).push(i); }
-  var can = Object.keys(co).length, da = {}, di = [s], len = 0, cur = s, xong = {}; if (vung(g.x[s], g.y[s]) != null) xong[vung(g.x[s], g.y[s])] = 1;
-  function toi(r, t) { var p = []; for (var x = t; x !== cur; x = r.T[x]) p.push(x); p.reverse().forEach(function (x) { var u = di[di.length - 1]; da[u < x ? u + '_' + x : x + '_' + u] = 1; len += Math.hypot(g.x[u] - g.x[x], g.y[u] - g.y[x]); di.push(x); var v = vung(g.x[x], g.y[x]); if (v != null) xong[v] = 1; }); cur = t; }
+  if (s < 0 || Math.hypot(g.x[s], g.y[s]) > XA) return null;
+  var xa = Math.hypot(g.x[s], g.y[s]), tx = 0, ty = 0; if (xa > 100) { tx = g.x[s]; ty = g.y[s]; }       // nhà ở sâu trong ngõ: lấy đầu đường làm tâm vùng đo
+  function o8(k) { return vung(g.x[k] - tx, g.y[k] - ty); }
+  for (i = 0; i < n; i++) if (tu[i] === tu[s]) { var v = o8(i); if (v != null) (co[v] = co[v] || []).push(i); }
+  var can = Object.keys(co).length, da = {}, di = [s], len = 0, cur = s, xong = {}; if (o8(s) != null) xong[o8(s)] = 1;
+  function toi(r, t) { var p = []; for (var x = t; x !== cur; x = r.T[x]) p.push(x); p.reverse().forEach(function (x) { var u = di[di.length - 1]; da[u < x ? u + '_' + x : x + '_' + u] = 1; len += Math.hypot(g.x[u] - g.x[x], g.y[u] - g.y[x]); di.push(x); var v = o8(x); if (v != null) xong[v] = 1; }); cur = t; }
   for (var vong = 0; vong < 40; vong++) {
     var r = tim(g, cur, da), ve = cur === s ? r : tim(g, s, da), best = null, bs = 0;
-    Object.keys(co).forEach(function (v) { if (xong[v]) return; co[v].forEach(function (k) { if (r.D[k] > 1e17 || len + r.M[k] + ve.M[k] > max * 0.95) return; var p = Math.hypot(g.x[k], g.y[k]), m = v < 8 ? 1.5 : p >= 300 && p <= 420 ? 1.15 : 1, z = m / (r.D[k] + 80 + ve.D[k] * 0.15); if (z > bs) { bs = z; best = k; } }); });
+    Object.keys(co).forEach(function (v) { if (xong[v]) return; co[v].forEach(function (k) { if (r.D[k] > 1e17 || len + r.M[k] + ve.M[k] > max * 0.95) return; var p = Math.hypot(g.x[k] - tx, g.y[k] - ty), m = v < 8 ? 1.5 : p >= 170 && p <= 240 ? 1.15 : 1, z = m / (r.D[k] + 80 + ve.D[k] * 0.15); if (z > bs) { bs = z; best = k; } }); });
     if (best == null) break; toi(r, best);
   }
   if (di.length < 2) return null; if (cur !== s) toi(tim(g, cur, da), s);
   var lo = {}, ten = {}; for (i = 1; i < di.length; i++) { var e = g.ke[di[i - 1]].filter(function (e) { return e.v === di[i]; })[0]; lo[e.c] = (lo[e.c] || 0) + e.d; if (e.n) ten[e.n] = (ten[e.n] || 0) + e.d; }
-  return { p: di.map(function (k) { return [g.x[k], g.y[k]]; }), dai: len, xa: Math.hypot(g.x[s], g.y[s]), phu: Object.keys(xong).length, can: can, lo: lo, ten: Object.keys(ten).sort(function (a, b) { return ten[b] - ten[a]; }) };
+  return { p: di.map(function (k) { return [g.x[k], g.y[k]]; }), dai: len, xa: xa, phu: Object.keys(xong).length, can: can, lo: lo, ten: Object.keys(ten).sort(function (a, b) { return ten[b] - ten[a]; }) };
 }
 root.Tuyen = { vach: vach, mang: mang }; if (typeof module !== 'undefined') module.exports = root.Tuyen;
 })(typeof window !== 'undefined' ? window : globalThis);
