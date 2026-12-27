@@ -2,11 +2,11 @@ import ReplayKit
 import UIKit
 
 /// Bảng bắt đầu đo. Mở ra là tự bật cửa sổ nổi và gọi bảng phát sóng của iOS, có hình thì tự sang Field Test.
-/// iOS buộc người dùng tự bấm "Bắt đầu phát sóng". App cũng không được gọi mã có * và #, nên mở Field Test qua Phím tắt (iOS 26 trở lên).
+/// iOS buộc người dùng tự bấm "Bắt đầu phát sóng". App cũng không được gọi mã có * và #, nên người dùng gọi mã, hoặc cài một phím tắt gọi mã giúp.
 final class AutoPanel: UIViewController {
     static let tenPhimTat = "Field Test", ma = "*3001#12345#*"
-    /// Cách mở Field Test: "tat" qua Phím tắt, "ma" tự gọi mã, rỗng là chưa chọn
-    private var cach: String { get { UserDefaults.standard.string(forKey: "ft") ?? "" } set { UserDefaults.standard.set(newValue, forKey: "ft") } }
+    /// Cách mở Field Test: "ma" tự gọi mã (mặc định), "tat" qua Phím tắt
+    private var cach: String { get { UserDefaults.standard.string(forKey: "ft") ?? "ma" } set { UserDefaults.standard.set(newValue, forKey: "ft") } }
 
     let mini: MiniMap
     private let state = UILabel(), pick = RPSystemBroadcastPickerView(frame: CGRect(x: 0, y: 0, width: 60, height: 60)), chinh = UIStackView(), cai = UIStackView()
@@ -34,14 +34,14 @@ final class AutoPanel: UIViewController {
         if let u = Bundle.main.builtInPlugInsURL, let e = try? FileManager.default.contentsOfDirectory(at: u, includingPropertiesForKeys: nil) { pick.preferredExtension = e.compactMap { Bundle(url: $0)?.bundleIdentifier }.first }
         pick.isHidden = true
         let body = UIFont.systemFont(ofSize: 16)
-        for v in [label("Khi iOS hỏi, bấm Bắt đầu phát sóng. Sau đó app tự mở Field Test. Nếu bảng của iOS còn hiện, bấm ra ngoài bảng để đóng.", body), state,
-                  button("Mở Field Test") { [weak self] in self?.batDau() },
-                  button("Đổi cách mở Field Test", phu: true) { [weak self] in self?.cach = ""; self?.chonMan() }] as [UIView] { chinh.addArrangedSubview(v) }
+        for v in [label("Khi iOS hỏi, bấm Bắt đầu phát sóng, rồi mở Field Test. Nếu bảng của iOS còn hiện, bấm ra ngoài bảng để đóng.", body), state,
+                  button("Bắt đầu lại") { [weak self] in self?.batDau() },
+                  button("Cài tự mở Field Test", phu: true) { [weak self] in self?.chonMan(cai: true) }] as [UIView] { chinh.addArrangedSubview(v) }
         for v in [label("Cài một lần để app tự mở Field Test", .systemFont(ofSize: 18, weight: .bold)),
-                  label("1. Bấm Mở Phím tắt. App Phím tắt hiện một phím tắt trống.\n2. Tìm tác vụ Mở ứng dụng (Open App), chọn ứng dụng Field Test.\n3. Đổi tên phím tắt thành Field Test. Tên đã được sao chép sẵn, chỉ cần dán.\n4. Quay lại đây, bấm Đã cài xong.", body),
+                  label("1. Trong Danh bạ, tạo liên hệ tên Field Test, số *3001#12345#*.\n2. Bấm Mở Phím tắt, thêm tác vụ Gọi, chọn liên hệ Field Test.\n3. Đặt tên phím tắt là Field Test. Tên đã được sao chép sẵn.\n4. Chạy thử phím tắt. Nếu Field Test mở thì quay lại đây, bấm Đã cài xong.", body),
                   button("Mở Phím tắt") { UIPasteboard.general.string = AutoPanel.tenPhimTat; if let u = URL(string: "shortcuts://create-shortcut") { UIApplication.shared.open(u) } },
                   button("Đã cài xong, bắt đầu đo") { [weak self] in self?.cach = "tat"; self?.chonMan(); self?.batDau() },
-                  button("Không thấy Field Test, tôi tự gọi mã", phu: true) { [weak self] in self?.cach = "ma"; self?.chonMan(); self?.batDau() }] as [UIView] { cai.addArrangedSubview(v) }
+                  button("Không dùng phím tắt, tôi tự gọi mã", phu: true) { [weak self] in self?.cach = "ma"; self?.chonMan(); self?.batDau() }] as [UIView] { cai.addArrangedSubview(v) }
         for v in [chinh, cai] { v.axis = .vertical; v.spacing = 11 }
         let s = UIStackView(arrangedSubviews: [
             label("Đo sóng", .systemFont(ofSize: 24, weight: .bold)), mini.view, chinh, cai, pick, button("Đóng", phu: true) { [weak self] in self?.dismiss(animated: true) },
@@ -64,10 +64,10 @@ final class AutoPanel: UIViewController {
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.refresh() }
     }
     override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); mini.layout() }
-    override func viewDidAppear(_ a: Bool) { super.viewDidAppear(a); if !mo { mo = true; if !cach.isEmpty { batDau() } } }
+    override func viewDidAppear(_ a: Bool) { super.viewDidAppear(a); if !mo { mo = true; batDau() } }
     override func viewDidDisappear(_ a: Bool) { super.viewDidDisappear(a); timer?.invalidate() }
 
-    private func chonMan() { chinh.isHidden = cach.isEmpty; cai.isHidden = !cach.isEmpty; bao("") }
+    private func chonMan(cai c: Bool = false) { chinh.isHidden = c; cai.isHidden = !c; bao("") }
     private func bao(_ s: String, _ c: UIColor = .secondaryLabel) { state.text = s; state.textColor = c; state.isHidden = s.isEmpty }
 
     private func batDau() {
@@ -84,7 +84,7 @@ final class AutoPanel: UIViewController {
             bao("Đang mở Field Test.")
             UIApplication.shared.open(u) { [weak self] ok in
                 Engine.ghiThu("mở Phím tắt: \(ok)")
-                if !ok { self?.bao("Không mở được app Phím tắt. Bấm Đổi cách mở Field Test.", .systemOrange) }
+                if !ok { self?.bao("Không mở được app Phím tắt. Hãy tự gọi mã *3001#12345#*.", .systemOrange) }
             }
         } else {
             UIPasteboard.general.string = AutoPanel.ma
@@ -99,7 +99,7 @@ final class AutoPanel: UIViewController {
         if let r = Engine.shared.lastRead, r > t { dismiss(animated: true); return }
         // Hiện vài dòng đọc được lúc ở ngoài app để biết vì sao chưa nhận ra Field Test; bỏ dòng có số điện thoại
         let l = Engine.shared.awayText.split(separator: "\n").filter { !$0.contains("Phone") && !$0.contains("+") }.prefix(5).joined(separator: " | ")
-        bao((cach == "tat" ? "Chưa đọc được Field Test. Nếu Field Test không tự mở, bấm Đổi cách mở Field Test để cài lại. " : "Chưa đọc được Field Test. ") + "Nếu Field Test đã mở, kéo cửa sổ nổi xuống dưới để không che dòng Cell Id." + (l.isEmpty ? "" : "\nChữ đọc được: " + l) + (Reader.shared.error.isEmpty ? "" : "\nLỗi: " + Reader.shared.error), .systemOrange)
+        bao((cach == "tat" ? "Chưa đọc được Field Test. Nếu Field Test không tự mở, bấm Cài tự mở Field Test để xem lại. " : "Chưa đọc được Field Test. ") + "Nếu Field Test đã mở, kéo cửa sổ nổi xuống dưới để không che dòng Cell Id." + (l.isEmpty ? "" : "\nChữ đọc được: " + l) + (Reader.shared.error.isEmpty ? "" : "\nLỗi: " + Reader.shared.error), .systemOrange)
     }
 
     private func refresh() {

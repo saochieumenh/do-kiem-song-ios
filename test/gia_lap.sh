@@ -31,7 +31,7 @@ xcrun simctl launch "$DEV" $ID; sleep 4
 xcrun simctl io "$DEV" screenshot kq/3.png
 xcrun simctl terminate "$DEV" $ID
 xcrun simctl launch "$DEV" $ID -panel; sleep 8
-xcrun simctl io "$DEV" screenshot kq/4-bang.png      # lần đầu: hướng dẫn cài phím tắt
+xcrun simctl io "$DEV" screenshot kq/4-bang.png
 xcrun simctl terminate "$DEV" $ID
 xcrun simctl launch "$DEV" $ID -panel -ft ma; sleep 6; xcrun simctl io "$DEV" screenshot kq/4b-cho.png; gui 2; sleep 3; xcrun simctl io "$DEV" screenshot kq/4c-ma.png
 xcrun simctl terminate "$DEV" $ID
