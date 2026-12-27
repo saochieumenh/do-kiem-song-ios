@@ -22,8 +22,8 @@ function phanTich(o) {
   N.cells.concat(T.cells).forEach(function (x) { if (x.p >= 0.1) srv[x.c.name] = x.c; });
   function them(d, ma, t, g) { nn.push({ d: d, ma: ma, t: t, g: g }); }
   function lam(nhom, t, d, uu) { if (!viec.some(function (v) { return v.t === t; })) viec.push({ nhom: nhom, t: t, d: (d || '').trim(), uu: uu || 0 }); }
-  // 1. Vùng yếu, lõm, chéo sector, phủ chéo, chồng lấn do phần Tối ưu tìm ra quanh nhà khách
-  var TEN = { hole: 'Khu vực nằm trong vùng lõm sóng', weak: 'Sóng ngoài trời yếu', cross: 'Trạm nghi đấu chéo sector', over: 'Máy bị giữ ở cell xa', noise: 'Nhiễu chồng lấn giữa các cell' }, W = { hole: 10, cross: 9, weak: 8, over: 7, noise: 6.5 };
+  // 1. Vùng yếu, lõm, chéo sector, overshoot, chồng lấn do phần Tối ưu tìm ra quanh nhà khách
+  var TEN = { hole: 'Khu vực nằm trong vùng lõm sóng', weak: 'Sóng ngoài trời yếu', cross: 'Trạm nghi đấu chéo sector', over: 'Overshoot, máy bị giữ ở cell xa', noise: 'Nhiễu chồng lấn giữa các cell' }, W = { hole: 10, cross: 9, weak: 8, over: 7, noise: 6.5 };
   (o.items || []).filter(function (x) { return x.bins.some(function (b) { return C.dist(b, o.pos) <= 500; }); }).slice(0, 4).forEach(function (x) {
     var f = x.fix, a = x.viec, xa = Math.min.apply(null, x.bins.map(function (b) { return C.dist(b, o.pos); })), d = W[x.type] - xa / 250;
     if (f && f.check) them(d + 2, 'tram', 'Nghi trạm ' + o.ten(f.check.c) + ' lỗi hoặc giảm công suất', 'Theo vị trí và địa hình, chỗ này đáng lẽ đạt khoảng ' + f.check.pred + ' dBm nhưng đo ' + (x.lost > 0.5 ? 'mất sóng' : 'chỉ ' + f.check.meas + ' dBm') + '.');

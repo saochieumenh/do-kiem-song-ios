@@ -163,6 +163,7 @@ P.after = function (c, b, cfg) {
   var l = this.lk(c, b, cfg.h), v = l.rx + pattern(l, c.band, cfg.az, cfg.tilt);
   return this.cur(c, b) + v - this.raw(c, b);
 };
+var GAN = 0;
 function share(v) { return v.filter(function (x) { return x >= GOAL; }).length / v.length; }
 
 /* Thử mọi tilt và azimuth hợp lý của một cell; trừ điểm khi làm hỏng chỗ đang tốt. */
@@ -257,13 +258,18 @@ P.crossed = function () {
   });
   return out;
 };
-/* Phủ chéo vùng: máy bắt trạm xa trong khi có nhiều trạm gần hơn hẳn. */
+/* Số trạm gần hơn cần có để coi là overshoot, theo số trạm 4G trong 5 km quanh chỗ đo. Nửa số trạm trong cellfile có từ 11 trạm khác
+   trong 5 km (dày), một phần tư có không quá 6 (thưa). */
+P.canGan = function (b) { var n = this.near(b, 5000).length; return n >= 12 ? 3 : n >= 6 ? 2 : 1; };
+/* Overshoot: máy bắt trạm xa trong khi có trạm gần hơn hẳn. Khi chỉ có 1 hoặc 2 trạm gần hơn thì trạm gần còn phải được dự đoán
+   mạnh ít nhất bằng cell đang bắt, để không báo nhầm chỗ trạm gần bị núi che. */
 P.overshoot = function () {
   var self = this, by = {}, out = [];
   this.bins.forEach(function (b) {
     var c = b.cell; if (!c || c.az == null) return; var d = C.dist(c, b); if (d < 2000) return;
     var n = self.near(b, d * 0.6).filter(function (x) { return x.s.cells.some(function (q) { return C.angDiff(C.bearing(q, b), q.az) <= 65; }); });
-    if (n.length >= 3) { b.closer = n; (by[c.name] = by[c.name] || []).push(b); }
+    if (n.length < 3 && (n.length < self.canGan(b) || b.srv == null || !n.some(function (x) { return x.s.cells.some(function (q) { return self.pred(q, b) >= b.srv + GAN; }); }))) return;
+    if (n.length) { b.closer = n; (by[c.name] = by[c.name] || []).push(b); }
   });
   Object.keys(by).forEach(function (k) {
     clusters(by[k]).forEach(function (z) {

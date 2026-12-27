@@ -2,7 +2,7 @@
 window.OptUI = function (X) {
 'use strict';
 var C = window.Core, O = window.Opt, E = C.esc, $ = X.$, map = X.map, km = X.km, res = null, ter = null, plan = null, busy = false, pickd = null, kind = '', names = '', dia = null;
-var TYPE = { hole: ['Lõm sóng', '#d3202a'], weak: ['Sóng yếu', '#f0701a'], cross: ['Chéo sector', '#7a2fb5'], over: ['Phủ chéo vùng', '#0b5cab'], noise: ['Nhiễu chồng lấn', '#a87c00'] };
+var TYPE = { hole: ['Lõm sóng', '#d3202a'], weak: ['Sóng yếu', '#f0701a'], cross: ['Chéo sector', '#7a2fb5'], over: ['Overshoot', '#0b5cab'], noise: ['Nhiễu chồng lấn', '#a87c00'] };
 map.createPane('opt').style.zIndex = 440; map.getPane('opt').style.pointerEvents = 'none';
 var svg = L.svg({ padding: 0.3, pane: 'opt' }), layer = L.layerGroup().addTo(map);
 
@@ -63,7 +63,7 @@ function why(x) {
     else if (c) { var d = C.dist(c, p); s.push('Không bị địa hình chắn' + (d > 2500 ? ', chủ yếu do trạm xa ' + km(d) + '.' : '. Cách trạm ' + X.shortName(c) + ' ' + km(d) + '.')); }
     if (x.pop) s.push('Khoảng ' + x.pop + ' dân quanh đây.');
   } else if (x.type === 'cross') x.pairs.forEach(function (q) { s.push('Trước mặt ' + q.want.name + ' (azimuth ' + q.want.az + '°) máy lại bắt ' + q.got.name + ' (azimuth ' + q.got.az + '°) ở ' + q.b.length + '/' + q.n + ' ô đo.'); });
-  else if (x.type === 'over') s.push('Máy bắt ' + x.c.name + ' cách ' + km(x.d) + ', trong khi có ' + x.n + ' trạm gần hơn hướng về đây.');
+  else if (x.type === 'over') s.push('Máy bắt ' + x.c.name + ' cách ' + km(x.d) + ', trong khi có ' + Math.round(x.n) + ' trạm gần hơn hướng về đây.' + (x.n < 3 ? ' Vùng này thưa trạm, app báo vì trạm gần được dự đoán mạnh ngang hoặc hơn. Nên đo lại một lượt để chắc chắn.' : ''));
   else s.push('Sóng khoẻ ' + x.lvl + ' dBm nhưng SINR chỉ ' + x.snr + ' dB.');
   return s.join(' ');
 }
