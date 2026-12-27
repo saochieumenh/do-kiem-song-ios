@@ -287,7 +287,7 @@ function readLog(name, from, full) {
 function replayRec() {
   var r = S.rec; if (r.sync) return; r.sync = true; r.miss = false;
   readLog(r.name, r.drawn).then(function (l) {
-    r.sync = false; if (S.rec !== r || S.viewLog) return;
+    r.sync = false; if (S.rec !== r || S.viewLog) return; pa.bu(l);
     if (!r.drawn) trail.clear();
     trail.addAll(l.map(function (a) { return pointOf(a, a.line); })); r.drawn = l.lines; r.n = Math.max(r.n, l.lines); renderRec();
     if (r.miss) replayRec();
@@ -420,7 +420,7 @@ function legend() {      // bấm để đổi cách tô vết đo: mức thu ho
 legend();
 var XO = { $: $, N: N, S: S, map: map, base: base, km: km, toast: toast, readFile: readFile, readLog: readLog, sheet: sheet, closeSheet: closeSheet, page: page, shortName: shortName, sectorPts: sectorPts, unfollow: function () { P.follow = false; $('bMe').classList.remove('on'); } };
 var opt = OptUI(XO);
-XO.terrain = opt.terrain; XO.planned = opt.planned; XO.place = opt.place; XO.cho = opt.cho; XO.stamp = opt.stamp; XO.csv = opt.csv; XO.toiUu = opt.phanTich; XO.startRec = startRec; XO.stopRec = stopRec; XO.dongLog = dongLog;
+XO.terrain = opt.terrain; XO.planned = opt.planned; XO.place = opt.place; XO.cho = opt.cho; XO.stamp = opt.stamp; XO.csv = opt.csv; XO.huong = huong; XO.toiUu = opt.phanTich; XO.startRec = startRec; XO.stopRec = stopRec; XO.dongLog = dongLog;
 XO.muc = function (k) { document.querySelector('.seg [data-s=' + k + ']').click(); }; XO.soSanh = function (a, b) { XO.muc('ss'); page('opt'); $('p-opt').scrollTop = 0; return ss.mo(a, b); };
 XO.bar = function (t, off) { var e = $('lop'); e.hidden = false; e.querySelector('span').textContent = t; e.querySelector('button').onclick = function () { e.hidden = true; closeSheet(); off(); }; };
 var den = DenUI(XO), ss = SoSanhUI(XO), pci = PciUI(XO); XO.pci = pci; var pa = PhanAnhUI(XO);

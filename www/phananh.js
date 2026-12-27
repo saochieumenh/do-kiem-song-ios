@@ -7,8 +7,7 @@ function pc(x) { return Math.round(x * 100) + '%'; }
 function so(v) { return String(v).replace('.', ','); }
 var LOAI = { mat: 'Không có sóng', nha: 'Sóng yếu trong nhà', cham: 'Mạng chậm', rot: 'Khó gọi, rớt cuộc gọi', chap: 'Sóng chập chờn' };
 
-/* Đã đo quanh nhà theo mấy hướng trong 8 hướng, từ 40 m đến 700 m. */
-function huong(pos, l) { var h = {}; l.forEach(function (p) { var d = C.dist(pos, p); if (d >= 40 && d <= 700) h[Math.floor(((C.bearing(pos, p) + 22.5) % 360) / 45)] = 1; }); return Object.keys(h).length; }
+function soO(l) { var h = {}; l.forEach(function (p) { h[Math.floor(p.lat * 2780) + ',' + Math.floor(p.lon * 2700)] = 1; }); return Object.keys(h).length; }
 function thongKe(l) {
   var n = l.length, lte = l.filter(function (a) { return a.main && a.main.r === 'LTE'; }), w = l.filter(function (a) { return a.main && (a.main.r === 'WCDMA' || a.main.r === 'GSM'); }).length, c = {}, la = 0;
   l.forEach(function (a) { if (!a.main) return; if (a.m && a.m.cell && !a.m.siteOnly) { var k = a.m.cell.name; c[k] = c[k] || { c: a.m.cell, n: 0 }; c[k].n++; } else if (!(a.m && a.m.cell) && a.home !== false) la++; });
@@ -18,7 +17,7 @@ function thongKe(l) {
 function phanTich(o) {
   var nha = o.nha || [], trongNha = function (a) { return nha.some(function (z) { return a.t >= z[0] && a.t <= z[1]; }); }, dung = o.list.filter(function (a) { return a.age == null || a.age <= 10; });
   var tr = dung.filter(trongNha), ng = dung.filter(function (a) { return !trongNha(a) && a.pos && (a.pos.acc == null || a.pos.acc <= 60) && C.dist(a.pos, o.pos) <= XA; }), gan = ng.filter(function (a) { return C.dist(a.pos, o.pos) <= GAN; }), l = gan.length >= 10 ? gan : ng;
-  var N = thongKe(l), T = thongKe(tr), nn = [], viec = [], h = huong(o.pos, ng.map(function (a) { return a.pos; })), srv = {};
+  var N = thongKe(l), T = thongKe(tr), nn = [], viec = [], so_o = soO(ng.map(function (a) { return a.pos; })), tai = !!o.tai && so_o < 10, srv = {};
   N.cells.concat(T.cells).forEach(function (x) { if (x.p >= 0.1) srv[x.c.name] = x.c; });
   function them(d, ma, t, g) { nn.push({ d: d, ma: ma, t: t, g: g }); }
   function lam(nhom, t, d, uu) { if (!viec.some(function (v) { return v.t === t; })) viec.push({ nhom: nhom, t: t, d: (d || '').trim(), uu: uu || 0 }); }
@@ -69,9 +68,10 @@ function phanTich(o) {
     if (!tr.length) lam('cho', 'Đo thêm trong nhà khách', 'Chưa có số đo trong nhà. Bấm Vào nhà khách khi đo để app tách riêng phần này.', 5.8);
   }
   if (!nn.length) them(1, 'thieu', N.n < 5 ? 'Chưa đủ số đo quanh nhà khách' : 'Chưa thấy nguyên nhân rõ ràng', N.n < 5 ? 'Chỉ có ' + N.n + ' điểm đo trong 1 km.' : 'Mức thu ' + (N.lvl == null ? 'không có' : N.lvl + ' dBm') + (N.snr != null ? ', SINR ' + so(N.snr) + ' dB' : '') + '. Các số đo chưa chỉ về một lỗi cụ thể.');
-  if (N.n < 5 || h < 4) lam('cho', 'Đo thêm quanh nhà khách', 'Mới đo ' + h + ' trên 8 hướng. Đi một vòng cách nhà 100 đến 300 m, rồi vào trong nhà đo thêm.', N.n < 5 ? 20 : 2);
+  if (N.n < 5) lam('cho', 'Đo thêm quanh nhà khách', tai ? 'Đứng ngoài sân khoảng 1 phút, rồi vào trong nhà đo thêm.' : 'Đi hết tuyến app đã vạch, hoặc đứng ngoài sân đo khoảng 1 phút.', 20);
+  if (tai && nn.some(function (x) { return /hole|weak|over|noise|nhieu|cross|tram/.test(x.ma); })) lam('cho', 'Chạy thêm tuyến đo trước khi chỉnh trạm', 'Mới đo tại nhà khách nên chưa biết vùng này rộng tới đâu và có ảnh hưởng nhà khác không.', 8);
   nn.sort(function (a, b) { return b.d - a.d; }); viec.sort(function (a, b) { return b.uu - a.uu; });
-  return { ngoai: N, trong: tr.length ? T : null, huong: h, nhieu: nhieu, doi: doi, lap: lap, nn: nn, viec: viec, chac: ng.length >= 20 && h >= 4 && nn[0].ma !== 'thieu' };
+  return { ngoai: N, trong: tr.length ? T : null, soO: so_o, tai: tai, nhieu: nhieu, doi: doi, lap: lap, nn: nn, viec: viec, chac: ng.length >= 20 && (tai || so_o >= 10 || o.phu >= 0.5) && nn[0].ma !== 'thieu' };
 }
-root.PhanAnh = { phanTich: phanTich, huong: huong, LOAI: LOAI, NHOM: { cho: 'Làm ngay tại chỗ', he: 'Đề nghị chỉnh trên hệ thống', tu: 'Cần đầu tư thêm' } }; if (typeof module !== 'undefined') module.exports = root.PhanAnh;
+root.PhanAnh = { phanTich: phanTich, LOAI: LOAI, NHOM: { cho: 'Làm ngay tại chỗ', he: 'Đề nghị chỉnh trên hệ thống', tu: 'Cần đầu tư thêm' } }; if (typeof module !== 'undefined') module.exports = root.PhanAnh;
 })(typeof window !== 'undefined' ? window : globalThis);

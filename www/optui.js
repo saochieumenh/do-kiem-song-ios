@@ -158,6 +158,6 @@ function kml() {
 }
 return { render: render, clear: clear, terrain: data, planned: function () { return plan || []; }, place: place, cho: cho, stamp: stamp,
   /* Chạy phân tích Tối ưu trên một danh sách điểm đo, kèm lời giải thích và phương án cho từng vùng. */
-  phanTich: async function (list) { var T = await data(), o = new O.Optimizer(list, X.S.cells, T, { planned: plan, road: MapData.road }); await MapData.load(o.bins.filter(function (b) { return b.weak; }), 2800); try { var r = await o.run(); r.items.forEach(function (x) { x.why = why(x); x.viec = options(x); }); return r; } finally { MapData.free(); } },
+  phanTich: async function (list, it) { var T = await data(), o = new O.Optimizer(list, X.S.cells, T, { planned: plan, road: MapData.road, it: it }); await MapData.load(o.bins.filter(function (b) { return b.weak; }), 2800); try { var r = await o.run(); r.items.forEach(function (x) { x.why = why(x); x.viec = options(x); }); return r; } finally { MapData.free(); } },
   csv: function (r) { return '\uFEFF' + r.map(function (l) { return l.map(q).join(','); }).join('\r\n') + '\r\n'; } };
 };

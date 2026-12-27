@@ -89,4 +89,5 @@ nav button{position:relative}nav .co-moi::after{content:'';position:absolute;top
 .nbox{margin:12px 0}.nd{display:flex;justify-content:space-between;gap:10px}.nd span{font-weight:700;text-align:right}.nt{display:flex;gap:3px;margin:10px 0 8px}.nt i{flex:1;height:8px;border-radius:4px;opacity:.25}.nt .on{opacity:1}
 #pab{pointer-events:auto;margin-top:8px;background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 2px 10px #14212e33}#pab .btns{margin-top:8px}#pab .b{flex:1;padding:11px 8px}
 .lc{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.lc button{height:40px;padding:0 13px;border-radius:20px;border:1px solid var(--line);background:#fff;font-size:14px}.lc .on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.pt{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}#pad{flex:none;color:var(--acc);font-weight:700;font-size:14px;padding:6px 0 6px 6px}
 nav{padding-bottom:env(safe-area-inset-bottom)}main{margin-top:env(safe-area-inset-top)}#find{padding-top:env(safe-area-inset-top)}input,select{font-size:16px!important}

@@ -292,7 +292,7 @@ P.noisy = function () {
 };
 /* Chạy từng bước ngắn, gọi lại tiến độ để giao diện không đứng. */
 P.run = function (tick) {
-  var self = this, zs = clusters(this.bins.filter(function (b) { return b.weak; })).filter(function (z) { var n = 0; z.forEach(function (b) { n += b.n; }); return z.length >= 3 || (z.length >= 2 && n >= 8); }), out = [], i = 0;
+  var self = this, zs = clusters(this.bins.filter(function (b) { return b.weak; })).filter(function (z) { var n = 0; z.forEach(function (b) { n += b.n; }); return (self.o.it && n >= 5) || z.length >= 3 || (z.length >= 2 && n >= 8); }), out = [], i = 0;
   zs.sort(function (a, b) { return b.length - a.length; }); var cut = Math.max(0, zs.length - 60); zs = zs.slice(0, 60);
   return new Promise(function (ok, no) {
     (function step() {

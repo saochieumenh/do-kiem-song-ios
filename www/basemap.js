@@ -155,6 +155,21 @@ window.MapData = {
     }
     return best && { d: Math.sqrt(bd) * u, lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * best.y))) * 180 / Math.PI, lon: (best.x - 0.5) * 360, cls: B.h.cls[B.cls[best.f]], name: B.h.names[B.nm[best.f]] || '' };
   },
+  /* Mọi đường trong m mét quanh p, toạ độ mét với gốc ở p. Mảnh cạnh nhau có phần chồng, nên mỗi mảnh chỉ lấy đường của riêng nó. */
+  duong: function (p, m) {
+    var c = merc(p), u = 40075017 * Math.cos(p.lat * Math.PI / 180), r = m / u, o = [];
+    Object.keys(held).forEach(function (q) {
+      var B = held[q]; if (!B) return; var cx = +q.split('_')[0], cy = +q.split('_')[1];
+      for (var f = 0; f < B.h.n; f++) {
+        var b = f * 4; if (B.box[b] > c.x + r || B.box[b + 2] < c.x - r || B.box[b + 1] > c.y + r || B.box[b + 3] < c.y - r || !/^(trunk|primary|secondary|tertiary|unclassified|residential|service|track)$/.test(B.h.cls[B.cls[f]])) continue;
+        var l = null; for (var j = B.start[f]; j < B.start[f + 1]; j++) {
+          var x = B.xy[j * 2], y = B.xy[j * 2 + 1], last = j === B.start[f + 1] - 1, trong = !last && Math.floor((x + B.xy[j * 2 + 2]) * 1024) === cx && Math.floor((y + B.xy[j * 2 + 3]) * 1024) === cy;
+          if (l) l.p.push([(x - c.x) * u, (c.y - y) * u]); if (trong && !l) { l = { cls: B.h.cls[B.cls[f]], name: B.h.names[B.nm[f]] || '', p: [[(x - c.x) * u, (c.y - y) * u]] }; o.push(l); } if (!trong) l = null;
+        }
+      }
+    });
+    return o;
+  },
   reset: function () { store.clear(); top = null; if (MapData.changed) MapData.changed(); },
   labels: function () { return top ? top.h.labels : []; }
 };
