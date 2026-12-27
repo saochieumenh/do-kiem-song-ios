@@ -48,10 +48,8 @@ h = time.time() + 90
 while time.time() < h and not re.search('DỪNG|HỎNG', str(js('window.KIEM'))): adb('emu', 'geo', 'fix', '108.0071', '14.0062'); time.sleep(1)
 print('\n'.join(js('window.KIEM') or [])); chup('2-phieu'); assert 'DỪNG' in str(js('window.KIEM'))
 # Chụp bằng máy ảnh thật của giả lập
-a = js("document.querySelectorAll('#ql .al img').length"); cham('[data-f=toan]:not([data-kho])' if False else '#ql .ac'); time.sleep(4); chup('3-may-anh')
-for _ in range(3): 
-    if not nut('NEXT', 'Next', 'Got it', 'While using the app', 'WHILE USING THE APP') if False else True: break
-nut('Shutter', 'Shutter button', 'Take photo', '.*shutter_button', 'Capture photo'); time.sleep(4); chup('4-da-chup'); nut('Done', 'OK', '.*done_button', 'Accept'); time.sleep(3); chup('5-ve-phieu')
+a = js("document.querySelectorAll('#ql .al img').length"); cham('#ql .ac'); time.sleep(4); chup('3-may-anh')
+nut('Shutter', 'Shutter button', 'Take photo', '.*shutter_button', 'Capture photo'); time.sleep(4); chup('4-da-chup'); nut('Done', 'OK', '.*done_button', '.*btn_done', 'Accept'); time.sleep(3); chup('5-ve-phieu')
 b = doi(f"document.querySelectorAll('#ql .al img').length>{a}&&document.querySelectorAll('#ql .al img').length", 'ảnh chụp vào phiếu', 25); print('ảnh từ máy ảnh', a, '->', b, js("[...document.querySelectorAll('#ql .al img')].map(i=>i.naturalWidth+'x'+i.naturalHeight).join(', ')"))
 js('window.KIEM_GUI().catch(e=>KIEM.push("HỎNG "+e.message))'); k = js('window.KIEM'); print('\n'.join(k[-3:])); assert 'KIỂM TRA ĐẠT' in str(k) and 'LỖI' not in str(k); chup('6-da-gui')
 # Ghi log khi tắt màn hình, rồi mở lại
