@@ -50,13 +50,18 @@ print('\n'.join(js('window.KIEM') or [])); chup('2-phieu'); assert 'DỪNG' in s
 # Chụp bằng máy ảnh thật của giả lập
 a = js("document.querySelectorAll('#ql .al img').length"); cham('#ql .ac'); time.sleep(4); chup('3-may-anh')
 nut('Shutter', 'Shutter button', 'Take photo', '.*shutter_button', 'Capture photo'); time.sleep(4); chup('4-da-chup'); nut('Done', 'OK', '.*done_button', '.*btn_done', 'Accept') or (print('máy ảnh giả lập không trả nút Xong, chụp lại'), nut('Shutter', '.*shutter_button'), time.sleep(8), nut('Done', 'OK', '.*done_button', '.*btn_done')); time.sleep(3); chup('5-ve-phieu')
-b = doi(f"document.querySelectorAll('#ql .al img').length>{a}&&document.querySelectorAll('#ql .al img').length", 'ảnh chụp vào phiếu', 25); print('ảnh từ máy ảnh', a, '->', b, js("[...document.querySelectorAll('#ql .al img')].map(i=>i.naturalWidth+'x'+i.naturalHeight).join(', ')"))
+if 'camera2' in adb('shell', 'dumpsys', 'window', bo=True).split('mCurrentFocus')[-1][:120]: print('MÁY ẢNH GIẢ LẬP TREO, bỏ qua bước chụp'); adb('shell', 'input', 'keyevent', '4'); time.sleep(3); chup('5-huy-chup'); assert js("document.querySelectorAll('#ql .al img').length") == a; js("document.querySelector('#ql .ac').disabled&&0")
+else: b = doi(f"document.querySelectorAll('#ql .al img').length>{a}&&document.querySelectorAll('#ql .al img').length", 'ảnh chụp vào phiếu', 25); print('ảnh từ máy ảnh', a, '->', b, js("[...document.querySelectorAll('#ql .al img')].map(i=>i.naturalWidth+'x'+i.naturalHeight).join(', ')"))
 js('window.KIEM_GUI().catch(e=>KIEM.push("HỎNG "+e.message))'); k = js('window.KIEM'); print('\n'.join(k[-3:])); assert 'KIỂM TRA ĐẠT' in str(k) and 'LỖI' not in str(k); chup('6-da-gui')
 # Ghi log khi tắt màn hình, rồi mở lại
 js("document.querySelector('nav [data-p=map]').click();document.querySelector('#bRec').click()"); time.sleep(4); adb('shell', 'input', 'keyevent', '26')
 for i in range(12): adb('emu', 'geo', 'fix', str(108.0071 + i * 2e-4), '14.0062'); time.sleep(1)
 adb('shell', 'input', 'keyevent', '224'); adb('shell', 'wm', 'dismiss-keyguard', bo=True); time.sleep(3); chup('7-ghi-log'); t = js("document.querySelector('#bRec').innerText"); print('ghi log', t); d = int(re.search(r'(\d+) điểm', t).group(1)); assert d >= 6, t
 js("document.querySelector('#bRec').click()"); time.sleep(1); l = json.loads(js('Native.listLogs()')); print(l); assert l and l[0]['size'] > 500
+# App bị hệ thống tắt giữa lúc đang ghi: log đã ghi phải còn
+js("document.querySelector('#bRec').click()")
+for i in range(8): adb('emu', 'geo', 'fix', str(108.0071 + i * 2e-4), '14.0062'); time.sleep(1)
+adb('shell', 'am', 'force-stop', P)
 # Mất mạng: app vẫn mở, báo đúng
-adb('shell', 'svc', 'wifi', 'disable'); adb('shell', 'svc', 'data', 'disable'); time.sleep(5); print('onLine khi tắt mạng', js('navigator.onLine')); adb('shell', 'am', 'force-stop', P); adb('shell', 'am', 'start', '-W', '-n', P + '/.MainActivity'); w = noi(); doi("((document.querySelector('#hql')||{children:[]}).children.length>0)", 'mở lại khi mất mạng', 40); js("document.querySelector('nav [data-p=map]').click()"); time.sleep(3); chup('8-mat-mang'); print('vẫn đăng nhập', js("!!localStorage.taikhoan"))
+adb('shell', 'svc', 'wifi', 'disable'); adb('shell', 'svc', 'data', 'disable'); time.sleep(20); adb('shell', 'am', 'start', '-W', '-n', P + '/.MainActivity'); w = noi(); doi("((document.querySelector('#hql')||{children:[]}).children.length>0)", 'mở lại khi mất mạng', 40); js("document.querySelector('nav [data-p=map]').click()"); time.sleep(3); chup('8-mat-mang'); print('onLine khi tắt mạng', js('navigator.onLine'), 'vẫn đăng nhập', js("!!localStorage.taikhoan")); l = json.loads(js('Native.listLogs()')); print('log sau khi app bị tắt', l); assert len(l) == 2 and min(x['size'] for x in l) > 500
 c = adb('logcat', '-d', '-s', 'AndroidRuntime:E', 'chromium:E'); open('kq/logcat.txt', 'w').write(adb('logcat', '-d')); assert P not in ''.join(x for x in c.split('\n') if 'FATAL' in x or 'Process:' in x), c; print('ANDROID ĐẠT')

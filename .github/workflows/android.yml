@@ -15,8 +15,8 @@ jobs:
           S=$ANDROID_HOME/cmdline-tools/latest/bin; I="system-images;android-${{ matrix.api }};google_apis;x86_64"; yes | $S/sdkmanager "$I" emulator platform-tools > /dev/null
           echo no | $S/avdmanager create avd -n t -k "$I" -d pixel_5; echo "$ANDROID_HOME/emulator" >> $GITHUB_PATH; echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH; pip install -q websocket-client
       - run: |
-          mkdir kq; nohup emulator -avd t -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -camera-back virtualscene > kq/emu.txt 2>&1 &
-          timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'; sleep 15; adb shell settings put global window_animation_scale 0
+          mkdir kq; nohup emulator -avd t -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -camera-back ${{ matrix.api == 30 && 'emulated' || 'virtualscene' }} > kq/emu.txt 2>&1 &
+          timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'; sleep 80; adb shell settings put global window_animation_scale 0
           python3 -u test/android/chay.py 2>&1 | tee kq/ket-qua.txt; exit ${PIPESTATUS[0]}
       - if: always()
         run: adb logcat -d > kq/logcat-cuoi.txt; tar czf android-${{ matrix.api }}.tgz kq && gh release upload kiem-tra android-${{ matrix.api }}.tgz --clobber
