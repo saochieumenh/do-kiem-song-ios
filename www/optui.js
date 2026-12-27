@@ -46,7 +46,6 @@ function options(x) {        // danh sách việc cần làm, theo thứ tự n�
     a.push(x.mode === 'swap' ? { t: 'Kiểm tra chéo cáp giữa hai sector', d: 'Đo RRU, jumper và feeder tại trạm. Nếu cáp đúng thì azimuth hoặc tên cell trong cellfile bị đảo.' } : x.mode === 'turn' ? { t: 'Kiểm tra thứ tự cáp cả ba sector', d: 'Cả ba sector đều lệch, thường do đấu xoay vòng hoặc azimuth trong cellfile sai.' } : { t: 'Kiểm tra azimuth và cáp của sector', d: 'Mới thấy ở một hướng. Đo thêm một vòng quanh trạm trong bán kính 500 m để chắc chắn.' });
   } else if (x.type === 'over') {
     a.push(x.tilt ? { t: 'Tăng tilt ' + x.c.name + ' lên ' + deg(x.tilt.tilt), d: 'Hiện là ' + deg(x.tilt.tilt - x.tilt.dt) + '. Mức thu của cell này tại đây giảm khoảng ' + Math.round(x.tilt.drop) + ' dB để máy chuyển sang trạm gần.' + (x.tilt.checked ? ' Các điểm gần trạm đã đo vẫn đạt.' : ' Chưa có điểm đo gần trạm để xét ảnh hưởng.') + note(x.c), c: x.c } : { t: 'Xem lại công suất và độ cao ' + x.c.name, d: 'Tăng tilt không đủ kéo vùng phủ về mà không làm yếu chỗ khác.' + note(x.c), c: x.c });
-    if (x.local) a.push({ t: 'Kiểm tra quan hệ láng giềng với ' + x.local.c.name, d: 'Trạm này gần hơn (' + km(x.local.d) + ') và dự kiến đạt khoảng ' + Math.round(x.local.v) + ' dBm tại đây. Thiếu khai báo láng giềng cũng làm máy giữ cell xa.' });
   } else {
     if (x.riv.length) a.push({ t: 'Tăng tilt của ' + x.riv.map(function (c) { return c.name; }).join(', '), d: (x.seen ? 'Máy đo thấy' : 'Tính toán cho thấy') + ' các cell này mạnh gần bằng ' + x.c.name + ' trên cùng tần số. Tăng 1° đến 2° rồi đo lại, để chỗ này chỉ còn một cell trội.' });
     if (x.mod3.length) a.push({ t: 'Xem lại PCI', d: x.c.name + ' và ' + x.mod3.map(function (c) { return c.name; }).join(', ') + ' trùng PCI chia 3 dư ' + x.c.pci % 3 + ', làm tăng nhiễu tín hiệu tham chiếu.' });
@@ -63,7 +62,7 @@ function why(x) {
     else if (c) { var d = C.dist(c, p); s.push('Không bị địa hình chắn' + (d > 2500 ? ', chủ yếu do trạm xa ' + km(d) + '.' : '. Cách trạm ' + X.shortName(c) + ' ' + km(d) + '.')); }
     if (x.pop) s.push('Khoảng ' + x.pop + ' dân quanh đây.');
   } else if (x.type === 'cross') x.pairs.forEach(function (q) { s.push('Trước mặt ' + q.want.name + ' (azimuth ' + q.want.az + '°) máy lại bắt ' + q.got.name + ' (azimuth ' + q.got.az + '°) ở ' + q.b.length + '/' + q.n + ' ô đo.'); });
-  else if (x.type === 'over') s.push('Máy bắt ' + x.c.name + ' cách ' + km(x.d) + ', trong khi có ' + Math.round(x.n) + ' trạm gần hơn hướng về đây.' + (x.n < 3 ? ' Vùng này thưa trạm, app báo vì trạm gần được dự đoán mạnh ngang hoặc hơn. Nên đo lại một lượt để chắc chắn.' : ''));
+  else if (x.type === 'over') s.push('Máy bắt ' + x.c.name + ' cách ' + km(x.d) + ', trong khi có ' + Math.round(x.n) + ' trạm gần hơn hướng về đây.' + (x.local ? ' Trạm gần nên phục vụ chỗ này là ' + x.local.c.name + ', cách ' + km(x.local.d) + ', dự kiến khoảng ' + Math.round(x.local.v) + ' dBm.' : ''));
   else s.push('Sóng khoẻ ' + x.lvl + ' dBm nhưng SINR chỉ ' + x.snr + ' dB.');
   return s.join(' ');
 }

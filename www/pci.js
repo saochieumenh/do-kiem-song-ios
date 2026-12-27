@@ -1,5 +1,5 @@
-/* Kiểm tra PCI/PSC và láng giềng từ cellfile. Hai cell cùng tần số, cùng PCI là lỗi khi có chỗ thu được cả hai (trùng),
-   hoặc khi cùng là láng giềng của một cell thứ ba (nhầm lẫn). Vùng phủ ước tính theo địa hình và anten, không phụ thuộc giao diện. */
+/* Kiểm tra PCI/PSC từ cellfile. Hai cell cùng tần số, cùng PCI là lỗi khi có chỗ thu được cả hai (trùng),
+   hoặc khi cùng phủ chồng lên một cell thứ ba (nhầm lẫn). Vùng phủ ước tính theo địa hình và anten, không phụ thuộc giao diện. */
 (function (root) {
 'use strict';
 var C = root.Core, O = root.Opt, HEAR = -112, NB = -110;
@@ -34,7 +34,7 @@ P.both = function (a, b) {
   else { var br = C.bearing(a, b); [0.15, 0.3, 0.45, 0.6, 0.75, 0.9].forEach(function (t) { var q = C.dest(a, br, d * t); thu(q); [90, -90].forEach(function (s) { thu(C.dest(q, br + s, d * 0.2)); }); }); }
   this.V.set(k, o); return o;
 };
-/* Láng giềng nên có của một cell, cùng tần số trước, xếp theo mức nghe chung. */
+/* Các cell phủ chồng lên một cell, xếp theo mức nghe chung. */
 P.nbr = function (c, m, any) {
   var self = this; return this.around(c, m || 12000, any ? null : c.tan).filter(function (x) { return x.c !== c && x.c.tech === c.tech; }).map(function (x) { var b = self.both(c, x.c); return { c: x.c, d: x.d, v: near(c, x.c) ? Math.max(b.v, -70) : b.v, p: b.p }; })
     .filter(function (x) { return x.v >= NB; }).sort(function (a, b) { return b.v - a.v; });
@@ -51,7 +51,7 @@ P.run = async function (tick) {
       var a = l[x], b = l[y], d = C.dist(a, b); if (d > 25000) continue;
       if (d < 60) { if (same(a, b)) continue; if (C.angDiff(a.az, b.az) < 15) { out.push({ type: 'dup', a: a, b: b, d: d, v: -80, pos: a }); continue; } out.push({ type: 'site', a: a, b: b, d: d, v: -60, pos: a }); continue; }
       var o = this.both(a, b); if (o.v >= HEAR) { out.push({ type: 'hit', a: a, b: b, d: d, v: o.v, pos: o.p }); continue; }
-      if (d > 16000) continue;       // cùng là láng giềng của cell thứ ba
+      if (d > 16000) continue;       // cùng phủ chồng lên cell thứ ba
       var best = null, mid = { lat: (a.lat + b.lat) / 2, lon: (a.lon + b.lon) / 2 }, cs = this.around(mid, Math.max(3000, d * 0.6), a.tan);
       for (var j = 0; j < cs.length; j++) {
         var c = cs[j].c; if (c === a || c === b || near(c, a) || near(c, b)) continue; if (C.dist(c, a) > 9000 || C.dist(c, b) > 9000) continue;
