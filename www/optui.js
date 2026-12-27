@@ -90,7 +90,7 @@ function render() {
 function stamp() { return C.stamp(Date.now()).slice(0, 16).replace(/[-:]/g, '').replace(' ', '_'); }
 function st(t) { var e = $('ost'); if (e) e.textContent = t; }
 function go() {
-  var l = Object.keys(pickd); if (busy) return; if (!l.length) { X.toast('Hãy chọn ít nhất một log'); return; }
+  var l = Object.keys(pickd); if (busy) return; if (!l.length) { X.toast('Hãy chọn ít nhất một log'); return; } if (!$('ogo')) { X.toast('Log chưa có mẫu đo nào'); return; }
   busy = true; $('ogo').textContent = 'Đang phân tích'; st('Đang đọc log'); clear();
   var all = [], T;
   l.reduce(function (p, n) { return p.then(function () { return X.readLog(n, 0, true); }).then(function (x) { all = all.concat(x); }); }, Promise.resolve()).then(function () { st('Đang nạp địa hình'); return data(); }).then(function (t) {
@@ -155,7 +155,7 @@ function kml() {
   o += '<Folder><name>Trạm mới đề xuất</name>'; res.items.forEach(function (x) { var s = x.fix && x.fix.site; if (!s || seen[s.id]) return; seen[s.id] = 1; o += '<Placemark><name>' + E('Trạm mới ' + s.id) + '</name><styleUrl>#new</styleUrl><description>' + E(options(x).filter(function (a) { return a.site; })[0].d) + '</description><Point><coordinates>' + s.lon + ',' + s.lat + '</coordinates></Point></Placemark>'; });
   return o + '</Folder></Document></kml>';
 }
-return { render: render, clear: clear, terrain: data, chon: function (n) { pickd = {}; pickd[n] = 1; res = null; render(); go(); }, planned: function () { return plan || []; }, place: place, cho: cho, stamp: stamp,
+return { render: render, clear: clear, terrain: data, chon: function (n) { if (busy) { X.toast('Đang phân tích log khác, chờ xong rồi bấm lại'); return; } pickd = {}; pickd[n] = 1; res = null; render(); go(); }, planned: function () { return plan || []; }, place: place, cho: cho, stamp: stamp,
   /* Chạy phân tích Tối ưu trên một danh sách điểm đo, kèm lời giải thích và phương án cho từng vùng. */
   phanTich: async function (list, it) { var T = await data(), o = new O.Optimizer(list, X.S.cells, T, { planned: plan, road: MapData.road, it: it }); await MapData.load(o.bins.filter(function (b) { return b.weak; }), 2800); try { var r = await o.run(); r.items.forEach(function (x) { x.why = why(x); x.viec = options(x); x.ten = title(x); x.kieu = TYPE[x.type]; }); return r; } finally { MapData.free(); } },
   csv: function (r) { return '\uFEFF' + r.map(function (l) { return l.map(q).join(','); }).join('\r\n') + '\r\n'; } };

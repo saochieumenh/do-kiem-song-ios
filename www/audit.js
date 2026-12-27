@@ -41,14 +41,14 @@ function thieu(p) {
   if (pa && !dem) o.push('Chưa nhập thông số đã chỉnh ở trạm'); return o;
 }
 function tenSec(s) { return 'Sector ' + (s.az0 == null ? 'chưa rõ hướng' : s.az0 + '°') + (s.h0 == null ? '' : ', cao ' + s.h0 + ' m'); }
-/* Áp thay đổi đã duyệt vào chữ của file .CEL, theo thứ tự duyệt. Chỉ sửa khi ô còn đúng giá trị cũ: file mới từ hệ thống chung luôn được ưu tiên. */
+/* Áp cả chuỗi thay đổi đã duyệt vào chữ của file .CEL, theo thứ tự duyệt. Chỉ sửa khi ô còn đúng giá trị cũ, hoặc đang là giá trị của một lần duyệt trước đó: file mới từ hệ thống chung luôn được ưu tiên. */
 function sua(text, l, tech) {
   l = l.filter(function (x) { return x.tech === tech && COT[x.truong]; }); if (!l.length) return { text: text, n: 0 };
   var xd = /\r\n/.test(text) ? '\r\n' : '\n', a = text.split(/\r?\n/), h = -1, cot, m = {}, n = 0;
   for (var i = 0; i < Math.min(10, a.length) && h < 0; i++) { cot = a[i].replace(/^\uFEFF/, '').split('\t').map(function (s) { return s.trim().toUpperCase(); }); if (cot.indexOf('CELL') >= 0 && cot.indexOf('LAT') >= 0) h = i; } if (h < 0) return { text: text, n: 0 };
   var ic = cot.indexOf('CELL'); l.forEach(function (x) { (m[x.cell] = m[x.cell] || []).push(x); });
-  for (i = h + 1; i < a.length; i++) { var f = a[i].split('\t'), q = m[(f[ic] || '').trim()]; if (!q) continue; var dd = false;
-    q.forEach(function (x) { var k = -1; COT[x.truong].forEach(function (c) { if (k < 0) k = cot.indexOf(c); }); if (k < 0) return; var v = so(f[k]), cu = so(x.cu), eps = /l/.test(x.truong) && x.truong !== 'tilt' ? 2e-6 : 0.06; if (cu == null ? v == null : v != null && Math.abs(v - cu) < eps) { f[k] = x.moi; dd = true; n++; } });
+  for (i = h + 1; i < a.length; i++) { var f = a[i].split('\t'), q = m[(f[ic] || '').trim()]; if (!q) continue; var dd = false, tr = {};
+    q.forEach(function (x) { var k = -1; COT[x.truong].forEach(function (c) { if (k < 0) k = cot.indexOf(c); }); if (k < 0) return; var v = so(f[k]), cu = so(x.cu), eps = x.truong === 'lat' || x.truong === 'lon' ? 2e-6 : 0.06, t = tr[x.truong] = tr[x.truong] || []; if (cu == null && v == null || v != null && (cu == null ? t : t.concat(cu)).some(function (y) { return Math.abs(v - y) < eps; })) { if (f[k] !== x.moi) { f[k] = x.moi; dd = true; n++; } } t.push(so(x.moi)); });
     if (dd) a[i] = f.join('\t'); }
   return { text: a.join(xd), n: n };
 }

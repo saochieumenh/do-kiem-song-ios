@@ -71,3 +71,8 @@ xcrun simctl terminate "$DEV" $ID; xcrun simctl launch "$DEV" $ID -bando; sleep 
 xcrun simctl io "$DEV" screenshot kq/8-ban-do.png
 xcrun simctl terminate "$DEV" $ID; xcrun simctl launch "$DEV" $ID -diemden; sleep 45
 xcrun simctl io "$DEV" screenshot kq/9-diem-den.png
+
+# Đăng nhập, phiếu audit kèm ảnh, la bàn, cellfile: chạy test/kiem.js ngay trong app
+xcrun simctl terminate "$DEV" $ID; rm -f "$DATA/Documents/logs/"*.jsonl; cp test/kiem.js "$DATA/Documents/kiem.js"
+xcrun simctl launch "$DEV" $ID -kiem; for i in $(seq 40); do sleep 2; test -e "$DATA/Documents/kiem.txt" && break; [ $i = 16 ] && xcrun simctl io "$DEV" screenshot kq/10-kiem-giua.png; done
+xcrun simctl io "$DEV" screenshot kq/11-kiem.png; cp "$DATA/Documents/kiem.txt" kq/; cat kq/kiem.txt; grep -q "KIỂM TRA ĐẠT" kq/kiem.txt; ! grep -q "LỖI" kq/kiem.txt

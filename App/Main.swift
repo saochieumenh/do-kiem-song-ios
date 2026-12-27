@@ -89,12 +89,16 @@ final class MainController: UIViewController, WKUIDelegate, WKNavigationDelegate
             if CommandLine.arguments.contains("-bando") {
                 run("MapUpdate.update([{lat:14,lon:108}],null,true).then(function(r){return MapUpdate.get('0/0_0').then(function(b){return MapUpdate.get('1/204_117').then(function(c){nativeToast('Bản đồ: '+r.n+' mảnh, '+(b&&b.byteLength)+', '+(c&&c.byteLength));document.querySelector('nav [data-p=set]').click();setTimeout(function(){document.getElementById('mup').scrollIntoView()},300)})})}).catch(function(e){nativeToast('LỖI '+e.message)})")
             }
+            if CommandLine.arguments.contains("-kiem"), !daThu, let s = try? String(contentsOf: Engine.dir("logs").deletingLastPathComponent().appendingPathComponent("kiem.js"), encoding: .utf8) { daThu = true; run("window.KIEM_BAO=function(t){prompt('dks',JSON.stringify(['kiemGhi',t]))};" + s) }
             if CommandLine.arguments.contains("-diemden") { run("document.querySelector('[data-m=den]').click();document.getElementById('dgo').click()") }
             if CommandLine.arguments.contains("-capnhat") {
                 run("document.querySelector('nav [data-p=set]').click();document.getElementById('upd').scrollIntoView()")
                 if !daThu { daThu = true; run("setTimeout(function(){document.querySelector('#upd [data-u=xem]').click();setTimeout(function(){var b=document.querySelector('#upd [data-u=goi]');if(b)b.click()},2000)},500)") }
             }
             #endif
+        #if targetEnvironment(simulator)
+        case "kiemGhi": try? (a.first as? String ?? "").write(to: logs.deletingLastPathComponent().appendingPathComponent("kiem.txt"), atomically: true, encoding: .utf8)
+        #endif
         case "config":
             guard let d = (a.first as? String)?.data(using: .utf8), let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { break }
             let p = (o["period"] as? NSNumber)?.doubleValue ?? 2

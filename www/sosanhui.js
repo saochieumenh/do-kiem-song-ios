@@ -52,7 +52,7 @@ function tinh(bu) { r = new window.SoSanh(raw.a, raw.b, bu); if (kq === 'snr' &&
 async function go() {
   if (busy || !chon()) return; busy = true; r = null; clear(); render();
   try {
-    raw = { a: [], b: [] }; for (var k of ['a', 'b']) { ten[k] = Object.keys(pick[k]).map(cat).join(', '); for (var f of Object.keys(pick[k])) { $('sst').textContent = 'Đang đọc ' + cat(f); raw[k] = raw[k].concat(await X.readLog(f, 0, false)); } }
+    raw = { a: [], b: [] }; for (var k of ['a', 'b']) { ten[k] = Object.keys(pick[k]).map(cat).join(', '); for (var f of Object.keys(pick[k])) { if ($('sst')) $('sst').textContent = 'Đang đọc ' + cat(f); raw[k] = raw[k].concat(await X.readLog(f, 0, false)); } }
     if (!raw.a.some(function (q) { return q.pos; }) || !raw.b.some(function (q) { return q.pos; })) throw new Error('Có log không có toạ độ GPS');
     kq = 'lvl'; tinh(0);
   } catch (e) { r = null; X.toast(e.message || 'Không so sánh được'); }

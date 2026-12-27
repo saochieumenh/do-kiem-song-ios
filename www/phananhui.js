@@ -28,7 +28,7 @@ function render() {
   on('agp', function () { var p = X.S.last && X.S.last.pos; if (!p) { X.toast('Chưa có vị trí GPS'); return; } moi.pos = { lat: p.lat, lon: p.lon }; moi.tu = 'gps'; render(); });
   on('abd', function () { var c = map.getCenter(); moi.pos = { lat: c.lat, lon: c.lng }; moi.tu = 'map'; render(); });
   on('ahu', function () { moi = null; render(); });
-  on('ado', function () { if (!moi.pos) { X.toast('Chưa có vị trí nhà khách'); return; } var t = { id: Date.now(), t: Date.now(), loai: moi.loai, ma: moi.ma.trim(), lat: moi.pos.lat, lon: moi.pos.lon, logs: [], sau: [], nha: [], cach: moi.cach }; try { t.noi = X.place(t); } catch (e) { } ds.unshift(t); luu(); moi = null; mo = t; batDau(t, 'logs', t.cach); });
+  on('ado', function () { if (!moi.pos) { X.toast('Chưa có vị trí nhà khách'); return; } var t = { id: Date.now(), t: Date.now(), loai: moi.loai, ma: moi.ma.trim(), lat: moi.pos.lat, lon: moi.pos.lon, logs: [], sau: [], nha: [], cach: moi.cach }; try { t.noi = X.place(t); } catch (e) { } ds.unshift(t); luu(); moi = null; mo = t; render(); batDau(t, 'logs', t.cach); });
   on('abk', function () { mo = null; render(); }); on('ado1', function () { batDau(mo, 'logs', 'tuyen'); }); on('ado3', function () { batDau(mo, 'logs', 'nha'); }); on('ado2', function () { batDau(mo, 'sau', theoTuyen(mo) ? 'tuyen' : 'nha'); }); on('apt', function () { chay(mo); }); on('abm', function () { xem(mo); });
   on('ass', function () { var a = coLog(mo.logs), b = coLog(mo.sau); if (!a.length || !b.length) { X.toast('Log đo đã bị xoá nên không so sánh được'); return; } X.soSanh(a, b); });
   on('axg', function () { mo.xong = !mo.xong; luu(); render(); }); on('acp', function () { X.chep(baoCao(mo), 'Đã chép báo cáo, dán vào Zalo hoặc email'); }); on('abc', function () { trang(mo); }); on('aph', function () { lapPhieu(mo, this); });
@@ -71,7 +71,7 @@ async function vach(t) {
 }
 async function batDau(t, k, cach) {
   if (dang || ban) return; if (X.S.rec) { X.toast('Hãy dừng log đang ghi trước'); render(); return; } if (X.S.viewLog) X.dongLog(); t.cach = cach || 'tuyen';
-  if (t.cach === 'tuyen' && (!t.tuyen || (k === 'logs' && t.tuyen.max !== DAI))) { ban = true; try { t.tuyen = await vach(t); } catch (e) { t.tuyen = null; } ban = false; if (!t.tuyen) { t.cach = 'nha'; X.toast('Bản đồ không có đường xe chạy trong 500 m, chuyển sang đo tại nhà khách'); } }
+  if (t.cach === 'tuyen' && (!t.tuyen || (k === 'logs' && t.tuyen.max !== DAI))) { ban = true; X.toast('Đang tìm đường quanh nhà khách'); try { t.tuyen = await vach(t); } catch (e) { t.tuyen = null; } ban = false; if (!t.tuyen) { t.cach = 'nha'; X.toast('Bản đồ không có đường xe chạy trong 500 m, chuyển sang đo tại nhà khách'); } }
   var n = X.startRec(); if (!n) { render(); return; } dang = { t: t, k: k, log: n, r: t.cach !== 'tuyen' ? null : k === 'sau' && t.vet && t.vet.length > 4 ? { p: t.vet } : t.tuyen, o: {}, da: {}, i: 0, vao: null, n: 0, n1: 0 }; t[k].push(n); if (k === 'logs') t.xong = false; luu();
   X.page('map'); X.unfollow(); veNha(t); if (dang.r) { var a = X.S.last && X.S.last.pos; if (a) danh(a); veTuyen(t, dang.da); vua(t); } else map.setView([t.lat, t.lon], 17, { animate: false }); panel();
 }
@@ -119,7 +119,7 @@ function baoCao(t) {
 async function lapPhieu(t, b) {
   var k = t.kq, so = [['Nguyên nhân', k.nn[0].t + '. ' + k.nn[0].g], ['Đo trước xử lý', 'Ngoài trời ' + dbm(k.n.lvl) + (k.n.snr == null ? '' : ', SINR ' + k.n.snr + ' dB') + (k.i ? '. Trong nhà ' + dbm(k.i.lvl) : '')]], f = coLog(t.sau.slice(-1)); b.disabled = true;
   if (f.length) try { var l = (await X.readLog(f[0], 0, true)).filter(function (a) { return a.main; }), tb = function (g) { var v = l.map(function (a) { return a.main[g]; }).filter(function (x) { return x != null; }).sort(function (x, y) { return x - y; }); return v.length ? v[v.length >> 1] : null; }; if (l.length) so.push(['Đo sau xử lý', 'Trung vị ' + dbm(tb('lvl')) + (tb('snr') == null ? '' : ', SINR ' + tb('snr') + ' dB') + ', ' + l.length + ' điểm']); } catch (e) { }
-  so.push(['App đề xuất', k.viec.slice(0, 5).map(function (v) { return v.t; }).join('. ')]); X.phieu.pakh({ pa: t.id, lat: t.lat, lon: t.lon, ten: ten(t) + ', ' + A.LOAI[t.loai].toLowerCase(), mo: (t.noi ? t.noi + ', ' : '') + 'phản ánh lúc ' + gio(t.t), so: so });
+  so.push(['App đề xuất', k.viec.slice(0, 5).map(function (v) { return v.t; }).join('. ')]); X.phieu.pakh({ pa: t.id, lat: t.lat, lon: t.lon, ten: ten(t) + ', ' + A.LOAI[t.loai].toLowerCase(), mo: (t.noi ? t.noi + ', ' : '') + 'phản ánh lúc ' + gio(t.t), so: so }); b.disabled = false;
 }
 /* Báo cáo một trang: bản đồ các chỗ đã đo, số đo, nguyên nhân và việc cần làm. */
 async function trang(t) {
