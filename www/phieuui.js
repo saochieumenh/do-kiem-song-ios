@@ -134,13 +134,13 @@ function guiPhieu() {
   M.kho.luu(q).then(function () { if (navigator.onLine === false) X.toast('Đã lưu. Phiếu tự gửi khi có mạng'); else X.toast('Đang gửi phiếu'); mo('ds'); M.hangDoi(); }, function (x) { p = q; q.tt = 'nhap'; loi(x); });
 }
 
-/* ---------- Toạ độ: trung bình các lần GPS báo trong 10 giây ---------- */
+/* ---------- Toạ độ: trung bình các lần GPS báo trong 10 giây. Lệch trên 300 m có thể do đứng nhầm chỗ nên để người đo tự chọn ---------- */
 var gom = null;
 function doToaDo() {
   if (giay) return; gom = []; giay = 10; var q = p; mau(X.S.last); giu();
   var t = setInterval(function () { giay--; if (giay > 0 && p === q) { if ($('ptd')) $('ptd').textContent = 'Đang đo, đứng yên ' + giay + ' giây'; return; } clearInterval(t); giay = null; var l = gom; gom = null; if (p !== q) return;
     if (!l.length) { X.toast('Chưa có vị trí GPS, ra chỗ thoáng rồi thử lại'); giu(); return; } var best = Math.min.apply(null, l.map(function (x) { return x.acc; })); if (best > 25) { X.toast('GPS còn sai số ' + Math.round(best) + ' m, ra chỗ thoáng rồi đo lại'); giu(); return; }
-    l = l.filter(function (x) { return x.acc <= best * 1.5; }); var tb = function (k) { return l.reduce(function (a, b) { return a + b[k]; }, 0) / l.length; }, d = q.nd.td; d.lat = +tb('lat').toFixed(6); d.lon = +tb('lon').toFixed(6); d.acc = best; d.lech = C.dist(d, { lat: q.nd.lat0, lon: q.nd.lon0 }); d.kq = d.lech > 300 ? '' : d.lech > 30 ? 'sai' : 'dung';      // lệch quá xa: có thể đang đứng nhầm chỗ, để người đo tự chọn luu(); giu(); }, 1000);
+    l = l.filter(function (x) { return x.acc <= best * 1.5; }); var tb = function (k) { return l.reduce(function (a, b) { return a + b[k]; }, 0) / l.length; }, d = q.nd.td; d.lat = +tb('lat').toFixed(6); d.lon = +tb('lon').toFixed(6); d.acc = best; d.lech = C.dist(d, { lat: q.nd.lat0, lon: q.nd.lon0 }); d.kq = d.lech > 300 ? '' : d.lech > 30 ? 'sai' : 'dung'; luu(); giu(); }, 1000);
 }
 function mau(a) { var q = a && a.pos; if (gom && q && Date.now() - a.t < 10000) gom.push({ lat: q.lat, lon: q.lon, acc: q.acc || 50 }); if (lon && lon.ve) lon.ve(); if (q && man === 'audit' && M.la('ktv') && $('p-ql').classList.contains('on') && choVi && (choVi.lat == null || C.dist(choVi, q) > 100)) giu(); }
 
