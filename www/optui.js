@@ -154,5 +154,5 @@ function kml() {
   o += '<Folder><name>Trạm mới đề xuất</name>'; res.items.forEach(function (x) { var s = x.fix && x.fix.site; if (!s || seen[s.id]) return; seen[s.id] = 1; o += '<Placemark><name>' + E('Trạm mới ' + s.id) + '</name><styleUrl>#new</styleUrl><description>' + E(options(x).filter(function (a) { return a.site; })[0].d) + '</description><Point><coordinates>' + s.lon + ',' + s.lat + '</coordinates></Point></Placemark>'; });
   return o + '</Folder></Document></kml>';
 }
-return { render: render, clear: clear };
+return { render: render, clear: clear, terrain: data, planned: function () { return plan || []; }, place: place };
 };

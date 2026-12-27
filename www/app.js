@@ -286,7 +286,7 @@ function replayRec() {
     if (r.miss) replayRec();
   }, function () { r.sync = false; });
 }
-window.onResumeApp = function () { if (S.rec && S.index) replayRec(); };
+window.onResumeApp = function () { mapAuto(); if (S.rec && S.index) replayRec(); };
 function renderLogs() {
   var l = JSON.parse(N.listLogs()), o = $('logs'); o.innerHTML = l.length ? '' : '<p class="sub">Chưa có log nào. Bấm Ghi log ở màn hình Bản đồ để bắt đầu.</p>';
   if (N.manual && !N.auto) {
@@ -328,10 +328,10 @@ function renderSet() {
     '<div class="f"><span>Chu kỳ lấy mẫu</span><select id="pr">' + [1, 2, 3, 5, 10].map(function (n) { return '<option value="' + n + '"' + (P.period === n ? ' selected' : '') + '>' + n + ' giây</option>'; }).join('') + '</select></div>' +
     '<label class="f"><span>Giữ màn hình sáng</span><input type="checkbox" id="aw"' + (P.awake ? ' checked' : '') + '></label></div>';
   h += '<h2>Bản đồ nền</h2><div class="box"><div class="f"><span>Nguồn</span><select id="tl">' + [['none', 'Việt Nam, có sẵn trong máy'], ['osm', 'Trực tuyến (OpenStreetMap)'], ['url', 'Địa chỉ khác']].map(function (o) { return '<option value="' + o[0] + '"' + (P.tile === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
-    (P.tile === 'url' ? '<div class="f"><input type="text" id="tu" placeholder="https://.../{z}/{x}/{y}.png" value="' + E(P.url) + '"></div>' : '') + '<p class="sub">Bản đồ có sẵn gồm đường sá, sông hồ, ranh giới xã và địa danh cả nước, không cần mạng. Nếu chọn trực tuyến, chỗ nào chưa tải được thì app tự hiện bản đồ có sẵn.</p></div>';
+    (P.tile === 'url' ? '<div class="f"><input type="text" id="tu" placeholder="https://.../{z}/{x}/{y}.png" value="' + E(P.url) + '"></div>' : '') + '<p class="sub">Bản đồ có sẵn gồm đường sá, sông hồ, ranh giới xã và địa danh cả nước, không cần mạng. Nếu chọn trực tuyến, chỗ nào chưa tải được thì app tự hiện bản đồ có sẵn.</p><div id="mup"></div></div>';
   if (N.updCheck) h += '<h2>Phiên bản</h2><div class="box" id="upd"></div>';
-  h += '<p class="sub">Đo Kiểm Sóng ' + E(N.version()) + '. Dữ liệu trạm và dữ liệu đo chỉ nằm trong máy này. Bản đồ © OpenStreetMap contributors, Overture Maps. Độ cao © Copernicus DEM (ESA). Dân cư © Meta và CIESIN.</p>';
-  $('set').innerHTML = h; upd.render();
+  h += '<p class="sub">Đo Kiểm Sóng ' + E(upd.ten() || N.version()) + '. Dữ liệu trạm và dữ liệu đo chỉ nằm trong máy này. Bản đồ © OpenStreetMap contributors, Overture Maps. Độ cao © Copernicus DEM (ESA). Dân cư © Meta và CIESIN.</p>';
+  $('set').innerHTML = h; upd.render(); mapBox();
   $('set').querySelectorAll('[data-t]').forEach(function (e) { e.onchange = function () { P.show[e.dataset.t] = e.checked; save(); drawSites(); }; });
   $('im').onclick = function () { N.importCel(); };
   $('sm').onchange = function () { P.sub = +this.value; push(); }; $('pr').onchange = function () { P.period = +this.value; push(); };
@@ -392,7 +392,7 @@ if (N.manual) {
 function page(p) {
   document.querySelectorAll('.page').forEach(function (e) { e.classList.toggle('on', e.id === 'p-' + p); });
   document.querySelectorAll('nav button').forEach(function (e) { e.classList.toggle('on', e.dataset.p === p); });
-  if (p === 'sig') renderSig(); if (p === 'log') renderLogs(); if (p === 'opt') opt.render(); if (p === 'set') renderSet(); if (p === 'map') map.invalidateSize();
+  if (p === 'sig') renderSig(); if (p === 'log') renderLogs(); if (p === 'opt') { opt.render(); den.render(); } if (p === 'set') renderSet(); if (p === 'map') map.invalidateSize();
 }
 document.querySelectorAll('nav button').forEach(function (b) { b.onclick = function () { page(b.dataset.p); }; });
 window.onBack = function () {
@@ -406,8 +406,28 @@ $('bFind').onclick = function () { $('find').hidden = false; $('q').focus(); sea
 $('qx').onclick = function () { $('find').hidden = true; }; $('q').oninput = search;
 $('bMe').classList.toggle('on', P.follow); $('bNb').classList.toggle('on', P.nb);
 $('legend').innerHTML = ['≥ -85', '≥ -95', '≥ -105', '≥ -115', '< -115'].map(function (t, i) { return '<div><i style="background:' + C.CLASSES[i].color + '"></i>' + E(t) + '</div>'; }).join('');
-var opt = OptUI({ $: $, N: N, S: S, map: map, base: base, km: km, toast: toast, readFile: readFile, readLog: readLog, sheet: sheet, closeSheet: closeSheet, page: page, shortName: shortName, sectorPts: sectorPts, unfollow: function () { P.follow = false; $('bMe').classList.remove('on'); } });
+var XO = { $: $, N: N, S: S, map: map, base: base, km: km, toast: toast, readFile: readFile, readLog: readLog, sheet: sheet, closeSheet: closeSheet, page: page, shortName: shortName, sectorPts: sectorPts, unfollow: function () { P.follow = false; $('bMe').classList.remove('on'); } };
+var opt = OptUI(XO);
+XO.terrain = opt.terrain; XO.planned = opt.planned; XO.place = opt.place;
+XO.bar = function (t, off) { var e = $('lop'); e.hidden = false; e.querySelector('span').textContent = t; e.querySelector('button').onclick = function () { e.hidden = true; closeSheet(); off(); }; };
+var den = DenUI(XO);
+document.querySelectorAll('.seg button').forEach(function (b) { b.onclick = function () { document.querySelectorAll('.seg button').forEach(function (e) { e.classList.toggle('on', e === b); }); $('den').hidden = b.dataset.s !== 'den'; $('opt').hidden = b.dataset.s !== 'opt'; }; });
+MapData.changed = function () { base.redraw(); if (names._map) names.draw(); };
+/* Bản đồ tự cập nhật theo chu kỳ, chỉ khi có mạng và không ghi log. */
+function mapAuto() { if (navigator.onLine === false || S.rec || !MapUpdate.due() || MapUpdate.busy()) return; MapUpdate.update(S.cells).then(function (r) { if (r && r.moi) toast('Bản đồ đã cập nhật dữ liệu ' + ngay(r.v)); }, function () { }).then(function () { if ($('p-set').classList.contains('on')) mapBox(); }); }
+function ngay(v) { return v.slice(0, 10).split('-').reverse().join('/'); }
+var mapMsg = '';
+function mapBox() {
+  var e = $('mup'); if (!e) return; var o = MapUpdate.opt(), run = MapUpdate.busy();
+  function sel(id, v, l) { return '<select id="' + id + '">' + l.map(function (x) { return '<option value="' + x[0] + '"' + (String(v) === String(x[0]) ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>'; }
+  e.innerHTML = '<div class="f"><span>Tự cập nhật bản đồ</span>' + sel('mky', o.ky, [[7, 'Mỗi tuần'], [30, 'Mỗi tháng'], [0, 'Tắt']]) + '</div><div class="f"><span>Phạm vi tải</span>' + sel('mvu', o.vung, [['tram', 'Vùng có trạm'], ['vn', 'Cả nước']]) + '</div><p class="sub">Dữ liệu ngày ' + ngay(MapUpdate.ver()) + '. ' + (mapMsg || (o.luc ? 'Kiểm tra lúc ' + new Date(o.luc).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) + '.' : 'Chưa kiểm tra lần nào.')) + '</p><div class="btns"><button class="b" id="mgo"' + (run ? ' disabled' : '') + '>Cập nhật bản đồ ngay</button></div>';
+  $('mky').onchange = function () { MapUpdate.set('ky', +this.value); mapAuto(); }; $('mvu').onchange = function () { MapUpdate.set('vung', this.value); mapMsg = this.value === 'vn' ? 'Cả nước tải khoảng 57 MB, nên dùng Wi-Fi.' : ''; mapBox(); };
+  $('mgo').onclick = function () {
+    if (S.rec) { toast('Hãy dừng ghi log rồi cập nhật'); return; } mapMsg = 'Đang kiểm tra'; var p = MapUpdate.update(S.cells, function (n, t) { mapMsg = 'Đang tải ' + n + '% của ' + (t / 1048576).toFixed(1).replace('.', ',') + ' MB'; var q = $('mup') && $('mup').querySelector('p'); if (q) q.textContent = mapMsg; });
+    mapBox(); p.then(function (r) { mapMsg = r && r.moi ? 'Đã cập nhật ' + r.n + ' mảnh bản đồ.' : 'Bản đồ đang là dữ liệu mới nhất.'; }, function (x) { mapMsg = x.message; }).then(mapBox);
+  };
+}
 setTiles(); renderCard(); renderRec(); push();
 var upd = UpdateUI({ N: N, E: E, toast: toast, rec: function () { return !!S.rec; } });
-loadCels().then(function () { N.ready(); upd.auto(); if (S.rec) replayRec(); });
+loadCels().then(function () { N.ready(); upd.auto(); setTimeout(mapAuto, 8000); if (S.rec) replayRec(); });
 })();

@@ -4,7 +4,7 @@
 function mb(n) { return (n / 1048576).toFixed(n < 1e7 ? 1 : 0).replace('.', ',') + ' MB'; }
 window.UpdateUI = function (X) {
   var N = X.N, E = X.E, st = { st: '' }, last = 0, quiet = false, KEY = 'capnhat';
-  if (!N.updCheck) return { render: function () {}, auto: function () {} };
+  if (!N.updCheck) return { render: function () {}, auto: function () {}, ten: function () { return ''; } };
   function me() { try { return JSON.parse(N.updInfo()); } catch (e) { return {}; } }
   function offer(m) {
     var i = me(), g = m && m.goi, a = m && m.app;
@@ -51,6 +51,6 @@ window.UpdateUI = function (X) {
     } else { if (s.st === 'loi') { want = null; quiet = false; if (q) return; } st = s; }
     render();
   };
-  return { render: render, auto: function () { dot(); if (navigator.onLine !== false && Date.now() - (man.t || 0) > 12 * 3600e3) setTimeout(function () { check(true); }, 4000); } };
+  return { render: render, ten: function () { return (me() || {}).ten; }, auto: function () { dot(); if (navigator.onLine !== false && Date.now() - (man.t || 0) > 12 * 3600e3) setTimeout(function () { check(true); }, 4000); } };
 };
 })();

@@ -40,7 +40,8 @@ function decode(buf, G) {
 var store = new Map(), root = 'bd/';
 function chunk(lv, x, y) {
   var k = lv + '/' + x + '_' + y, e = store.get(k); if (e) { store.delete(k); store.set(k, e); return e; }
-  e = fetch(root + k + '.bin').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { return e.d = decode(b, LEVEL[lv].g); }).catch(function () { return e.d = null; });
+  function goc() { return fetch(root + k + '.bin').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { return e.d = decode(b, LEVEL[lv].g); }); }
+  e = (window.MapUpdate ? MapUpdate.get(k) : Promise.resolve(null)).then(function (b) { return b ? e.d = decode(b, LEVEL[lv].g) : goc(); }).catch(goc).catch(function () { return e.d = null; });
   store.set(k, e); if (store.size > 24) store.forEach(function (v, q) { if (store.size > 24 && q !== '0/0_0' && q !== k) store.delete(q); });
   return e;
 }
@@ -152,6 +153,7 @@ window.MapData = {
     }
     return false;
   },
+  reset: function () { store.clear(); top = null; if (MapData.changed) MapData.changed(); },
   labels: function () { return top ? top.h.labels : []; }
 };
 })();

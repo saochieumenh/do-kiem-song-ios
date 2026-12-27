@@ -1,0 +1,108 @@
+/* Màn hình Điểm đen: danh sách khu đông dân thiếu sóng, lớp phủ trên bản đồ, xuất báo cáo. */
+window.DenUI = function (X) {
+'use strict';
+var C = window.Core, O = window.Opt, E = C.esc, $ = X.$, map = X.map, km = X.km, den = null, busy = false, lv = 0, dung = true, more = 30;
+var MAU = ['', '#b3121d', '#e8590c', '#a87c00'], CHU = ['', 'Ưu tiên 1', 'Ưu tiên 2', 'Ưu tiên 3'];
+var marks = L.layerGroup(), svg = L.svg({ padding: 0.3, pane: 'opt' }), detail = L.layerGroup();
+function so(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '.'); }
+function tron(n) { return so(n < 1000 ? Math.round(n / 10) * 10 : Math.round(n / 100) * 100); }
+
+/* Ô dân cư thiếu sóng: đỏ là gần như mất, cam là yếu. */
+var Heat = L.Layer.extend({
+  onAdd: function (m) { this._map = m; this.c = L.DomUtil.create('canvas', 'leaflet-zoom-hide', m.getPane('opt')); m.on('moveend resize', this.draw, this); this.draw(); },
+  onRemove: function (m) { m.off('moveend resize', this.draw, this); this.c.remove(); this.c = null; },
+  draw: function () {
+    var m = this._map, c = this.c, s = m.getSize(), r = Math.min(window.devicePixelRatio || 1, 2), at = m.containerPointToLayerPoint([0, 0]), b = m.getBounds().pad(0.05); L.DomUtil.setPosition(c, at);
+    c.width = s.x * r; c.height = s.y * r; c.style.width = s.x + 'px'; c.style.height = s.y + 'px'; var g = c.getContext('2d'); g.scale(r, r); if (!den) return;
+    var p0 = m.latLngToContainerPoint([14, 108]), p1 = m.latLngToContainerPoint([14 - den.s, 108 + den.s]), w = Math.max(2.5, p1.x - p0.x), h = Math.max(2.5, p1.y - p0.y);
+    den.bad.forEach(function (i) { var p = den.pos(i); if (p.lat < b.getSouth() || p.lat > b.getNorth() || p.lon < b.getWest() || p.lon > b.getEast()) return; var q = m.latLngToContainerPoint([p.lat, p.lon]); g.fillStyle = den.lv[i] < O.HOLE ? '#c8102ea8' : '#f0801a90'; g.fillRect(q.x - w / 2, q.y - h / 2, w, h); });
+  }
+});
+var heat = new Heat();
+function clear() { heat.remove(); marks.remove(); marks.clearLayers(); detail.remove(); detail.clearLayers(); }
+
+function title(x) { return x.xa + (X.place ? (function (p) { return p && p.slice(-x.xa.length) !== x.xa ? ', ' + p.charAt(0).toLowerCase() + p.slice(1) : ''; })(X.place(x)) : ''); }
+function why(x) {
+  var s = 'Khoảng ' + tron(x.pop) + ' dân thiếu sóng 4G' + (x.hole >= 50 ? ', trong đó ' + tron(x.hole) + ' dân gần như không có sóng' : '') + '.';
+  if (x.near) s += ' Trạm gần nhất ' + X.shortName(x.near.c) + ' cách ' + km(x.near.d) + (x.block ? ', bị điểm cao ' + x.block.z + ' m che' : '') + '.';
+  return s + (x.meas ? ' Đã có số đo thật ở ' + x.meas + ' ô.' : '');
+}
+function todo(x) {
+  var a = [], s = x.site;
+  if (x.alt) a.push({ t: 'Lắp thêm L900 tại trạm ' + X.shortName(x.alt.c), d: 'Trạm cách ' + km(x.alt.d) + ' chưa có băng tần thấp. Theo tính toán, lắp thêm sẽ phủ được ' + Math.round(x.alt.share * 100) + '% số dân này mà không cần dựng cột mới.' });
+  a.push({ t: 'Xây trạm mới tại ' + s.lat.toFixed(5) + ', ' + s.lon.toFixed(5), d: 'Cột ' + s.h + ' m, L900 và L1800, mặt đất cao ' + s.z + ' m.' + (x.plan ? ' Cách vị trí số ' + x.plan.n + ' (' + x.plan.xa + ') trong danh sách 40 trạm đề xuất 2027 ' + km(x.plan.d) + '.' : '') + ' Cần khảo sát mặt bằng, nguồn điện và truyền dẫn.' });
+  if (!x.meas) a.push({ t: 'Đo xác nhận trước khi đầu tư', d: 'Ghi log một vòng qua khu dân cư này rồi tính lại. App sẽ dùng số đo thật thay cho số ước tính.' });
+  return a;
+}
+
+function logs() { return JSON.parse(X.N.listLogs() || '[]').filter(function (f) { return f.size > 0; }).slice(0, 40); }
+function render() {
+  var o = $('den'), h = '', n = logs().length;
+  h += '<div class="box"><b>Khu đông dân thiếu sóng 4G</b><p class="sub">App ghép dân cư, địa hình và trạm trong cellfile để tìm nơi cần trạm mới nhất ở tỉnh Gia Lai.</p>' + (n ? '<label class="f"><span>Đối chiếu với log đã đo<div class="sub">' + n + ' log gần nhất</div></span><input type="checkbox" id="dlog"' + (dung ? ' checked' : '') + '></label>' : '') +
+    '<div class="btns"><button class="b p" id="dgo"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Đang tính' : den ? 'Tính lại' : 'Tìm điểm đen') + '</button>' + (den && !busy ? '<button class="b" id="dmap">Xem tất cả trên bản đồ</button>' : '') + '</div><p class="sub" id="dst"></p></div>';
+  if (den && !busy) {
+    var s = den.sum, l = den.items.filter(function (x) { return !lv || x.level === lv; }), dem = [0, 0, 0, 0]; den.items.forEach(function (x) { dem[x.level]++; });
+    h += '<h2>' + den.items.length + ' điểm đen</h2><p class="sub">Cả tỉnh ước tính ' + tron(s.hole) + ' dân gần như không có 4G và ' + tron(s.weak) + ' dân sóng yếu, trên ' + tron(s.tot) + ' dân.' + (s.meas ? ' Khu có log đã đo chiếm ' + tron(s.meas) + ' dân.' : '') + '</p>';
+    h += '<div class="chips"><button data-v="0" class="' + (lv ? '' : 'on') + '">Tất cả</button>' + [1, 2, 3].filter(function (k) { return dem[k]; }).map(function (k) { return '<button data-v="' + k + '" class="' + (lv === k ? 'on' : '') + '"><i style="background:' + MAU[k] + '"></i>' + CHU[k] + ' ' + dem[k] + '</button>'; }).join('') + '</div>';
+    l.slice(0, more).forEach(function (x) { var i = den.items.indexOf(x); h += '<button class="box oi" data-d="' + i + '"><span class="ot" style="color:' + MAU[x.level] + '">' + (i + 1) + '. ' + CHU[x.level] + '</span><b>' + E(title(x)) + '</b><span class="sub">' + E(why(x)) + '</span><span class="oa">' + E(todo(x)[0].t) + '</span></button>'; });
+    if (l.length > more) h += '<div class="btns"><button class="b" id="dmore">Xem thêm ' + (l.length - more) + ' điểm</button></div>';
+    h += '<div class="btns"><button class="b" id="dkm">Xuất KMZ</button><button class="b" id="dcs">Xuất CSV</button></div><p class="sub">Ưu tiên 1 từ khoảng 1.000 dân, ưu tiên 2 từ khoảng 500 dân; dân ở chỗ sóng yếu tính một nửa. Mức sóng là ước tính ngoài trời, chỉ xét trạm có trong cellfile. Dân cư theo ảnh vệ tinh của Meta, có thể lệch với số liệu của xã.</p>';
+  }
+  o.innerHTML = h; $('dgo').onclick = go; if ($('dlog')) $('dlog').onchange = function () { dung = this.checked; };
+  o.querySelectorAll('[data-v]').forEach(function (e) { e.onclick = function () { lv = +e.dataset.v; more = 30; render(); }; });
+  o.querySelectorAll('[data-d]').forEach(function (e) { e.onclick = function () { show(+e.dataset.d); }; });
+  if ($('dmap')) $('dmap').onclick = all; if ($('dmore')) $('dmore').onclick = function () { more += 30; render(); };
+  if ($('dkm')) { $('dkm').onclick = function () { X.N.save('diem_den_' + stamp() + '.kmz', kml()); }; $('dcs').onclick = function () { X.N.save('diem_den_' + stamp() + '.csv', csv()); }; }
+}
+function stamp() { return C.stamp(Date.now()).slice(0, 16).replace(/[-:]/g, '').replace(' ', '_'); }
+function st(t) { var e = $('dst'); if (e) e.textContent = t; }
+async function go() {
+  if (busy) return; busy = true; clear(); X.closeSheet(); render(); st('Đang nạp địa hình và dân cư');
+  try {
+    var T = await X.terrain(); if (!T) throw new Error('Không đọc được dữ liệu địa hình');
+    var r = await fetch('xa.json'); if (!r.ok) throw new Error('Không đọc được ranh giới xã'); var xa = await r.json(), log = [], n = 0;
+    if (!X.S.cells.some(function (c) { return c.tech === '4G'; })) throw new Error('Chưa có cellfile 4G. Hãy nhập file .CEL trong Cài đặt.');
+    if (dung) for (var f of logs()) { n += f.size; if (n > 30e6) break; st('Đang đọc log ' + f.name.replace(/\.jsonl$/, '')); try { log = log.concat(await X.readLog(f.name, 0, true)); } catch (e) { } }
+    await MapData.load([], 0);
+    den = await new window.Den(T, xa, X.S.cells, { planned: X.planned(), log: log, nearRoad: MapData.nearRoad, prep: function (p) { return MapData.load([p], 1900); } }).run(st); lv = 0; more = 30;
+  } catch (e) { X.toast(e.message || 'Không tính được'); }
+  MapData.free(); busy = false; render();
+}
+
+function pin(x, i, big) { return L.marker([x.lat, x.lon], { pane: 'markerPane', icon: L.divIcon({ className: 'dn', iconSize: [big ? 30 : 24, big ? 30 : 24], html: '<span style="background:' + MAU[x.level] + '">' + (i + 1) + '</span>' }) }); }
+function all() {
+  clear(); X.closeSheet(); X.page('map'); X.unfollow(); heat.addTo(map); marks.addTo(map); var pts = [];
+  den.items.forEach(function (x, i) { if (lv && x.level !== lv) return; pts.push([x.lat, x.lon]); pin(x, i).on('click', function () { show(i, true); }).addTo(marks); });
+  if (pts.length) map.fitBounds(pts, { paddingTopLeft: [30, 150], paddingBottomRight: [60, 110], animate: false });
+  X.bar('Điểm đen: đỏ là gần như mất sóng, cam là sóng yếu', clear);
+}
+function show(i, stay) {
+  var x = den.items[i], s = x.site, h; if (!stay) { clear(); X.page('map'); X.unfollow(); heat.addTo(map); marks.addTo(map); pin(x, i, true).addTo(marks); X.bar('Điểm đen: đỏ là gần như mất sóng, cam là sóng yếu', clear); }
+  detail.clearLayers(); detail.addTo(map); var pts = [[x.lat, x.lon], [s.lat, s.lon]];
+  function line(a, col, dash) { L.polyline([[a.lat, a.lon], [x.lat, x.lon]], { renderer: svg, color: '#fff', weight: 6, opacity: 0.85 }).addTo(detail); L.polyline([[a.lat, a.lon], [x.lat, x.lon]], { renderer: svg, color: col, weight: 3, dashArray: dash || null }).addTo(detail); }
+  if (x.near && x.near.d < 15000) { line(x.near.c, '#5a6b7b', '6 6'); pts.push([x.near.c.lat, x.near.c.lon]); }
+  line(s, '#0b7a3b'); L.circleMarker([s.lat, s.lon], { renderer: svg, radius: 10, color: '#fff', weight: 3, fillColor: '#0b7a3b', fillOpacity: 1 }).bindTooltip('Trạm mới đề xuất', { permanent: true, direction: 'top', offset: [0, -8], className: 'sn' }).addTo(detail);
+  x.cells.forEach(function (c) { var p = den.pos(c); pts.push([p.lat, p.lon]); });
+  h = '<div class="sh"><div><span class="ot" style="color:' + MAU[x.level] + '">' + (i + 1) + '. ' + CHU[x.level] + '</span><b>' + E(title(x)) + '</b></div><button class="x">Đóng</button></div><p>' + E(why(x)) + '</p>';
+  todo(x).forEach(function (q, k) { h += '<div class="row"><b>' + (k + 1) + '. ' + E(q.t) + '</b><div class="sub">' + E(q.d) + '</div></div>'; });
+  h += '<div class="btns"><button class="b p" id="dnv">Chỉ đường tới đây</button><button class="b" id="dbk">Về danh sách</button></div>';
+  var e = X.sheet(h, function () { detail.clearLayers(); }); $('dnv').onclick = function () { X.N.navigate(x.lat, x.lon); }; $('dbk').onclick = function () { X.closeSheet(); X.page('opt'); };
+  map.fitBounds(pts, { paddingTopLeft: [30, 150], paddingBottomRight: [30, Math.min(e.offsetHeight + 20, map.getSize().y * 0.6)], maxZoom: 15, animate: false });
+}
+
+function q(v) { v = String(v == null ? '' : v); if (/^[=+@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function csv() {
+  var r = [['STT', 'Mức ưu tiên', 'Xã', 'Nơi', 'Vĩ độ', 'Kinh độ', 'Dân thiếu sóng', 'Trong đó gần như mất sóng', 'Mức thu trung vị ước tính (dBm)', 'Trạm gần nhất', 'Khoảng cách (m)', 'Điểm cao che (m)', 'Trạm mới: vĩ độ', 'Trạm mới: kinh độ', 'Độ cao cột (m)', 'Gần vị trí đề xuất 2027 số', 'Phương án lắp thêm L900', 'Đã có số đo']];
+  den.items.forEach(function (x, i) { r.push([i + 1, x.level, x.xa, X.place ? X.place(x) : '', x.lat.toFixed(6), x.lon.toFixed(6), x.pop, x.hole, x.lvl, x.near ? X.shortName(x.near.c) : '', x.near ? Math.round(x.near.d) : '', x.block ? x.block.z : '', x.site.lat.toFixed(6), x.site.lon.toFixed(6), x.site.h, x.plan ? x.plan.n : '', x.alt ? X.shortName(x.alt.c) : '', x.meas ? 'Có' : 'Chưa']); });
+  return '\uFEFF' + r.map(function (l) { return l.map(q).join(','); }).join('\r\n') + '\r\n';
+}
+function kml() {
+  function kc(h) { return 'ff' + h.slice(5, 7) + h.slice(3, 5) + h.slice(1, 3); }
+  var ic = '<Icon><href>http://maps.google.com/mapfiles/kml/shapes/', o = '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Điểm đen ưu tiên phát triển CSHT</name><Style id="new"><IconStyle><color>ff3b7a0b</color><scale>1.2</scale>' + ic + 'target.png</href></Icon></IconStyle></Style>';
+  [1, 2, 3].forEach(function (k) { o += '<Style id="u' + k + '"><IconStyle><color>' + kc(MAU[k]) + '</color><scale>' + (1.4 - k * 0.15) + '</scale>' + ic + 'placemark_circle.png</href></Icon></IconStyle></Style>'; });
+  [1, 2, 3].forEach(function (k) { o += '<Folder><name>' + CHU[k] + '</name>'; den.items.forEach(function (x, i) { if (x.level === k) o += '<Placemark><name>' + E((i + 1) + '. ' + x.xa) + '</name><styleUrl>#u' + k + '</styleUrl><description>' + E(why(x) + '\n\n' + todo(x).map(function (a, j) { return (j + 1) + '. ' + a.t + '\n' + a.d; }).join('\n\n')) + '</description><Point><coordinates>' + x.lon.toFixed(6) + ',' + x.lat.toFixed(6) + '</coordinates></Point></Placemark>'; }); o += '</Folder>'; });
+  o += '<Folder><name>Trạm mới đề xuất</name>'; den.items.forEach(function (x, i) { o += '<Placemark><name>' + E('Trạm cho điểm ' + (i + 1)) + '</name><styleUrl>#new</styleUrl><description>' + E('Cột ' + x.site.h + ' m, phủ khoảng ' + so(x.pop) + ' dân đang thiếu sóng') + '</description><Point><coordinates>' + x.site.lon.toFixed(6) + ',' + x.site.lat.toFixed(6) + '</coordinates></Point></Placemark>'; });
+  return o + '</Folder></Document></kml>';
+}
+return { render: render, clear: clear };
+};

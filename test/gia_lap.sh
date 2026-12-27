@@ -65,3 +65,9 @@ python3 test/kho_gia.py "$APP/www" "$DATA/Documents/kho" 101 sua; xcrun simctl t
 xcrun simctl launch "$DEV" $ID -capnhat -kho "file://$DATA/Documents/kho/" "$PUB"; sleep 12
 xcrun simctl io "$DEV" screenshot kq/7-sai-chu-ky.png
 test ! -e "$P/goi-101" && echo "KQ: không nhận gói sai chữ ký"
+
+# Bản đồ tự cập nhật từ kho thật, và màn hình Điểm đen
+xcrun simctl terminate "$DEV" $ID; xcrun simctl launch "$DEV" $ID -bando; sleep 12
+xcrun simctl io "$DEV" screenshot kq/8-ban-do.png
+xcrun simctl terminate "$DEV" $ID; xcrun simctl launch "$DEV" $ID -diemden; sleep 45
+xcrun simctl io "$DEV" screenshot kq/9-diem-den.png

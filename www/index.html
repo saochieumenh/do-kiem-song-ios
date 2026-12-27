@@ -12,6 +12,7 @@
   <div id="top">
    <div id="card" class="card"></div>
    <div id="warn" hidden></div>
+   <div id="lop" hidden><span></span><button>Tắt</button></div>
   </div>
   <div id="fabs">
    <button id="bFind" class="fab" aria-label="Tìm trạm"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></button>
@@ -27,7 +28,7 @@
  </section>
  <section id="p-sig" class="page pad"><div id="sig"></div><canvas id="chart" height="150"></canvas><div id="nb"></div></section>
  <section id="p-log" class="page pad"><h1>Nhật ký đo</h1><div id="logs"></div></section>
- <section id="p-opt" class="page pad"><h1>Tối ưu vùng phủ</h1><div id="opt"></div></section>
+ <section id="p-opt" class="page pad"><h1>Tối ưu vùng phủ</h1><div class="seg"><button data-s="den" class="on">Điểm đen CSHT</button><button data-s="opt">Từ log đo</button></div><div id="den"></div><div id="opt" hidden></div></section>
  <section id="p-set" class="page pad"><h1>Cài đặt</h1><div id="set"></div></section>
 </main>
 <nav>
@@ -39,5 +40,5 @@
 </nav>
 <div id="find" hidden><div class="bar"><input id="q" type="search" placeholder="Tên cell, tên trạm, mã CSHT, eNodeB ID hoặc PCI" autocomplete="off"><button id="qx">Đóng</button></div><div id="qr"></div></div>
 <div id="toast" hidden></div>
-<script src="lib/leaflet.js"></script><script src="core.js"></script><script src="basemap.js"></script><script src="trail.js"></script><script src="opt.js"></script><script src="optui.js"></script><script src="update.js"></script><script src="native.js"></script><script src="app.js"></script>
+<script src="lib/leaflet.js"></script><script src="core.js"></script><script src="mapdata.js"></script><script src="basemap.js"></script><script src="trail.js"></script><script src="opt.js"></script><script src="optui.js"></script><script src="den.js"></script><script src="denui.js"></script><script src="update.js"></script><script src="native.js"></script><script src="app.js"></script>
 </body></html>
