@@ -30,6 +30,24 @@ Terrain.prototype.people = function (p, m) {
   }
   return Math.round(t);
 };
+/* Chỗ có thể dựng trạm quanh c0: trong cụm dân cư (đếm dân trong 300 m) và sát đường công cộng. road(p, m) trả về đường gần nhất.
+   Ô dân cư lẻ tẻ vài người thường là nhà rẫy nên bị loại. */
+Terrain.prototype.spots = function (c0, R, road, min) {
+  var h = this.h, s = h.step * h.r / h.pr, k = Math.cos(c0.lat * D), n = Math.ceil(R / 111320 / s), m = Math.ceil(n / k), r0 = Math.floor((h.n - c0.lat) / s), q0 = Math.floor((c0.lon - h.w) / s), o = [], out = [];
+  for (var y = -n; y <= n; y++) for (var x = -m; x <= m; x++) {
+    var r = r0 + y, c = q0 + x; if (r < 0 || c < 0 || r >= h.pr || c >= h.pc || !this.pop[r * h.pc + c]) continue;
+    var p = { lat: h.n - (r + 0.5) * s, lon: h.w + (c + 0.5) * s }; if (C.dist(p, c0) > R) continue; p.near = this.people(p, 300); if (p.near >= min) o.push(p);
+  }
+  o.sort(function (a, b) { return b.near - a.near; });
+  for (var i = 0; i < o.length && out.length < 60; i++) {
+    var a = o[i]; if (out.some(function (b) { return C.dist(a, b.c) < 250; })) continue; var g = null;
+    if (road) { g = road(a, 150); if (!g) continue; }
+    var q = g ? C.dest(g, C.bearing(g, a), Math.min(25, g.d)) : a; q = { lat: q.lat, lon: q.lon, c: a, near: this.people(q, 300), road: g && { cls: g.cls, name: g.name } }; if (q.near >= min) out.push(q);
+  }
+  return out;
+};
+/* Đường lớn thường có sẵn điện trung thế và cáp quang chạy dọc nên được cộng điểm nhẹ. */
+function tienDuong(p) { return !p.road ? 1 : /^(trunk|primary|secondary|tertiary)$/.test(p.road.cls) ? 1.1 : p.road.cls === 'unclassified' ? 1.04 : 1; }
 /* Mặt cắt từ anten tới điểm thu, đã cộng độ cong trái đất (k = 4/3). */
 Terrain.prototype.profile = function (a, b, n) {
   var d = C.dist(a, b), o = []; n = n || Math.max(2, Math.min(120, Math.round(d / 90)));
@@ -194,17 +212,21 @@ P.fix = function (z) {
 };
 /* Tìm chỗ dựng trạm mới: gần đường, tầm nhìn tốt tới vùng yếu, gần dân cư, ưu tiên vị trí đã có trong kế hoạch. */
 P.newSite = function (z, bs, c0) {
-  var self = this, T = this.T, best = null, R = 2500, st = 270, cs = [], k = Math.cos(c0.lat * D);
+  var self = this, T = this.T, best = null, R = 2500, cs = [], road = this.o.road, dan = true;
   (this.chosen = this.chosen || []).forEach(function (q) { if (C.dist(q, c0) <= 4000) cs.push({ lat: q.lat, lon: q.lon, plan: q.plan, same: q }); });
-  (this.o.planned || []).forEach(function (q) { if (C.dist(q, c0) <= 4000) cs.push({ lat: q.lat, lon: q.lon, plan: q }); });
-  for (var y = -R; y <= R; y += st) for (var x = -R; x <= R; x += st) { if (x * x + y * y > R * R) continue; var p = { lat: c0.lat + y / 111320, lon: c0.lon + x / 111320 / k }; cs.push(p); }
+  var l = T ? T.spots(c0, R, road, 40) : [];
+  if (!l.length) {        // tuyến đường không có cụm dân nào: vẫn phải sát đường công cộng
+    dan = false; var k = Math.cos(c0.lat * D);
+    for (var y = -R; y <= R; y += 270) for (var x = -R; x <= R; x += 270) { if (x * x + y * y > R * R) continue; var p = { lat: c0.lat + y / 111320, lon: c0.lon + x / 111320 / k }, g = road ? road(p, 190) : null; if (road && !g) continue; if (g) { var q = C.dest(g, C.bearing(g, p), Math.min(25, g.d)); p = { lat: q.lat, lon: q.lon, road: g }; } l.push(p); }
+  }
+  l.forEach(function (p) { (self.o.planned || []).forEach(function (q) { var d = C.dist(p, q); if (d <= 1000 && (!p.plan || d < p.pd)) { p.plan = q; p.pd = d; } }); cs.push(p); });
   cs.forEach(function (p) {
-    if (!p.plan && !p.same) { var n = self.near(p, 500)[0]; if (n) return; if (T && !T.has(p)) return; if (self.o.nearRoad && !self.o.nearRoad(p, 300)) return; }
+    if (!p.same) { if (self.near(p, 500)[0]) return; if (T && !T.has(p)) return; }
     var pop = T ? T.people(p, 500) : 0;
     [30, 42, 50].forEach(function (h) { ['L1800', 'L900'].forEach(function (band) {
       var v = bs.map(function (b) { var l = link(T, p, h, band, b); return l.rx + pattern(l, band, null, 3) + self.g; }), g = share(v);
-      var sc = g + Math.min(pop, 600) / 600 * 0.12 + (p.plan ? 0.15 : 0) + (p.same ? 0.25 : 0) - (h - 30) * 0.003 - (band === 'L900' ? 0.03 : 0);
-      if (!best || sc > best.sc) best = { sc: sc, lat: p.lat, lon: p.lon, plan: p.plan || null, same: p.same || null, h: h, band: band, share: g, med: med(v), pop: pop };
+      var sc = g + Math.min(pop, 600) / 600 * 0.25 + (p.plan ? 0.15 : 0) + (p.same ? 0.25 : 0) - (h - 30) * 0.003 - (band === 'L900' ? 0.03 : 0) + (tienDuong(p) - 1);
+      if (!best || sc > best.sc) best = { sc: sc, lat: p.lat, lon: p.lon, plan: p.plan || null, same: p.same || null, h: h, band: band, share: g, med: med(v), pop: pop, dan: dan, road: p.same ? p.same.road : p.road };
     }); });
   });
   if (!best || best.share < 0.3) return null;
@@ -290,6 +312,6 @@ P.run = function (tick) {
     })();
   });
 };
-root.Opt = { Terrain: Terrain, Optimizer: Optimizer, link: link, pattern: pattern, obstruct: obstruct, binning: binning, clusters: clusters, moran: mor, WEAK: WEAK, HOLE: HOLE, GOAL: GOAL };
+root.Opt = { tienDuong: tienDuong, Terrain: Terrain, Optimizer: Optimizer, link: link, pattern: pattern, obstruct: obstruct, binning: binning, clusters: clusters, moran: mor, WEAK: WEAK, HOLE: HOLE, GOAL: GOAL };
 if (typeof module !== 'undefined') module.exports = root.Opt;
 })(typeof window !== 'undefined' ? window : globalThis);

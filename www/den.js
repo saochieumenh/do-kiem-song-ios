@@ -5,7 +5,7 @@
 var C = root.Core, O = root.Opt, WEAK = O.WEAK, HOLE = O.HOLE, GOAL = O.GOAL, LOW = { L700: 1, L900: 1 };
 function med(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[a.length >> 1] : null; }
 
-/* xa: nội dung xa.json, ô nào thuộc xã nào của tỉnh. opt: planned (vị trí đã đề xuất), log (các điểm đo đã phân tích), nearRoad, prep(p) nạp đường quanh p. */
+/* xa: nội dung xa.json, ô nào thuộc xã nào của tỉnh. opt: planned (vị trí đã đề xuất), log (các điểm đo đã phân tích), road(p, m) trả về đường công cộng gần nhất, prep(p) nạp đường quanh p. */
 function Den(T, xa, cells, opt) {
   var self = this, h = T.h; this.T = T; this.xa = xa; this.o = opt || {}; this.s = h.step * h.r / h.pr; this.nc = h.pc; this.nr = h.pr;
   this.cells = cells.filter(function (c) { return c.tech === '4G' && c.az != null && /^L\d/.test(c.band || '') && !/iot|(^|-)NB/i.test(c.name); });
@@ -48,7 +48,7 @@ P.run = async function (tick) {
     if (lv[i] < WEAK) { bad.push(i); if (lv[i] < HOLE) { hole += v; W[i] = v; } else { weak += v; W[i] = v / 2; } }
     if (Date.now() - t > 40) { tick('Đang tính sóng ở khu dân cư ' + Math.round(k / ids.length * 100) + '%'); await pause(); t = Date.now(); }
   }
-  this.items = []; this.sum = { tot: Math.round(tot), hole: Math.round(hole), weak: Math.round(weak), meas: Math.round(meas), g: this.g, nCal: this.nCal };
+  this.items = []; this.sum = { tot: Math.round(tot), hole: Math.round(hole), weak: Math.round(weak), meas: Math.round(meas), g: this.g, nCal: this.nCal, le: 0 };
   // Chọn dần: mỗi lần lấy nơi có nhiều dân thiếu sóng nhất trong 2 km, đặt trạm, trừ phần dân đã phủ được
   var R = 2000, live = bad.slice(), skip = 0;
   while (this.items.length < 100 && skip < 60) {
@@ -76,16 +76,15 @@ P.around = function (p, m) {
 };
 P.place = async function (i0, R) {
   var self = this, T = this.T, W = this.W, core = this.around(this.pos(i0), R), sw = 0, la = 0, lo = 0; core.forEach(function (q) { sw += q.w; la += q.lat * q.w; lo += q.lon * q.w; });
-  var c0 = { lat: la / sw, lon: lo / sw }, tgt = this.around(c0, 5000).sort(function (a, b) { return b.w - a.w; }).slice(0, 160), kx = Math.cos(c0.lat * Math.PI / 180), cs = [], best = null;
+  var c0 = { lat: la / sw, lon: lo / sw }, tgt = this.around(c0, 5000).sort(function (a, b) { return b.w - a.w; }).slice(0, 160), best = null;
   if (this.o.prep) await this.o.prep(c0);
-  (this.o.planned || []).forEach(function (q) { if (C.dist(q, c0) <= 3500) cs.push({ lat: q.lat, lon: q.lon, plan: q }); });
-  for (var y = -1500; y <= 1500; y += 300) for (var x = -1500; x <= 1500; x += 300) if (x * x + y * y <= 2250000) cs.push({ lat: c0.lat + y / 111320, lon: c0.lon + x / 111320 / kx });
+  var cs = T.spots(c0, 2500, this.o.road, 60);
   function gain(p, h, band) { var g = 0, s = []; tgt.forEach(function (q) { var l = O.link(T, p, h, band, q); if (l.rx + O.pattern(l, band, null, 3) + self.g >= GOAL) { g += q.w; s.push(q); } }); return { g: g, s: s }; }
   cs.forEach(function (p) {
-    if (!T.has(p)) return; if (!p.plan) { if (self.near(p, 500).length) return; if (self.o.nearRoad && !self.o.nearRoad(p, 300)) return; }
-    var g = gain(p, 42, 'L900').g * (p.plan ? 1.1 : 1); if (!best || g > best.g) best = { g: g, p: p };
+    if (!T.has(p) || self.near(p, 500).length) return;
+    var g = gain(p, 42, 'L900').g, sc = g * (0.6 + 0.4 * Math.min(1, p.near / 300)) * O.tienDuong(p); if (!best || sc > best.sc) best = { sc: sc, g: g, p: p };      // phủ gần bằng nhau thì chọn chỗ đông dân hơn
   });
-  function drop() { core.forEach(function (q) { if (C.dist(q, c0) < 900) W[q.i] = 0; }); if (core.length) W[i0] = 0; return null; }
+  function drop() { core.forEach(function (q) { if (C.dist(q, c0) < 900) { self.sum.le += T.pop[q.i] * T.pop[q.i] / 16; W[q.i] = 0; } }); if (core.length) W[i0] = 0; return null; }
   if (!best || best.g < 100) return drop();
   var h = 42, r = gain(best.p, 42, 'L900'), u = gain(best.p, 30, 'L900'); if (u.g >= r.g * 0.95) { h = 30; r = u; } else { u = gain(best.p, 50, 'L900'); if (u.g > r.g * 1.12) { h = 50; r = u; } }
   // Trạm sẵn có gần đó chưa có băng thấp: lắp thêm L900 đã đủ chưa
@@ -96,8 +95,9 @@ P.place = async function (i0, R) {
   });
   var pp = 0, ph = 0, my = {}, cell = [], lost = 0; r.s.forEach(function (q) { var v = T.pop[q.i] * T.pop[q.i] / 16; pp += v; if (self.lv[q.i] < HOLE) ph += v; my[self.own[q.i]] = (my[self.own[q.i]] || 0) + v; cell.push(q.i); if (self.meas[q.i]) lost++; W[q.i] = 0; });
   var w = r.g, sx = 0, sy = 0, pk = r.s[0]; r.s.forEach(function (q) { sx += q.lat * q.w; sy += q.lon * q.w; }); var cen = { lat: sx / w, lon: sy / w }; r.s.forEach(function (q) { if (C.dist(q, cen) < C.dist(pk, cen)) pk = q; });
-  var xa = Object.keys(my).sort(function (a, b) { return my[b] - my[a]; }), nb = this.near(c0, 60000)[0], site = { lat: best.p.lat, lon: best.p.lon, h: h, z: Math.round(T.at(best.p.lat, best.p.lon)), plan: best.p.plan || null }, kh = null, blk = null;
+  var xa = Object.keys(my).sort(function (a, b) { return my[b] - my[a]; }), nb = this.near(c0, 60000)[0], site = { lat: best.p.lat, lon: best.p.lon, h: h, z: Math.round(T.at(best.p.lat, best.p.lon)), near: best.p.near, road: best.p.road }, kh = null, blk = null;
   (this.o.planned || []).forEach(function (q) { var d = C.dist(q, site); if (d <= 3000 && (!kh || d < kh.d)) kh = { n: q.n, xa: q.xa, d: d }; });
+  var nx = this.near(site, 60000)[0]; if (nx) site.link = { c: nx.s.cells[0], d: nx.d };
   if (nb) { var c = nb.s.cells.slice().sort(function (a, b) { return C.angDiff(C.bearing(nb.s, pk), a.az) - C.angDiff(C.bearing(nb.s, pk), b.az); })[0], hh = c.h > 3 ? c.h : 30, l = O.link(T, c, hh, c.band, pk); nb = { c: c, d: C.dist(c, pk) }; if (l.ob.i >= 0 && l.ob.loss >= 3) { var pr = T.profile(c, pk)[l.ob.i]; blk = { d: pr.d, z: Math.round(pr.z) }; } }
   return { w: Math.round(w), pop: Math.round(pp), hole: Math.round(ph), lat: pk.lat, lon: pk.lon, xa: this.xa.ten[xa[0] - 1], xa2: xa.slice(1).filter(function (k) { return my[k] > pp * 0.2; }).map(function (k) { return self.xa.ten[k - 1]; }), site: site, plan: kh, near: nb, block: blk, lvl: med(r.s.map(function (q) { return self.lv[q.i]; })), cells: cell, meas: lost,
     alt: alt && alt.g >= w * 0.6 ? { c: alt.c, d: alt.d, share: alt.g / w } : null };

@@ -12,6 +12,8 @@ function data() {
 }
 /* Tên nơi gần nhất từ địa danh của bản đồ trong máy. */
 function place(p) { var best = null, bd = 6000; MapData.labels().forEach(function (l) { if (Math.abs(l[2] - p.lat) > 0.06 || Math.abs(l[1] - p.lon) > 0.06) return; var d = C.dist(p, { lat: l[2], lon: l[1] }); if (d < bd) { bd = d; best = l; } }); return best ? (bd < 700 ? '' : 'Cách ' + km(bd) + ' từ ') + best[0] : ''; }
+var DUONG = { trunk: 'quốc lộ', primary: 'đường lớn', secondary: 'đường tỉnh', tertiary: 'đường liên xã', unclassified: 'đường xã', residential: 'đường khu dân cư' };
+function cho(s) { return s.road ? ' Chỗ này nằm trong khu dân cư, sát ' + (s.road.name || DUONG[s.road.cls]) + '.' : ''; }
 function pc(x) { return Math.round(x * 100) + '%'; }
 function deg(x) { return Math.round(x * 10) / 10 + '°'; }
 function note(c) { return O.moran(c) ? ' Đây là cell dùng chung với MobiFone, cần phối hợp khi chỉnh.' : ''; }
@@ -35,9 +37,9 @@ function options(x) {        // danh sách việc cần làm, theo thứ tự n�
     if (f.check) a.push({ t: 'Kiểm tra trạm ' + X.shortName(f.check.c) + ' trước', d: 'Theo vị trí và địa hình, chỗ này đáng lẽ đạt khoảng ' + f.check.pred + ' dBm nhưng đo ' + (x.lost > 0.5 ? 'mất sóng' : 'chỉ ' + f.check.meas + ' dBm') + '. Có thể cell tắt, hỏng thiết bị, suy hao cáp hoặc cellfile sai.' + (f.check.seen ? '' : ' Log không bắt được cell nào của trạm này.'), c: f.check.c });
     if (f.plan) a.push(one(f.plan)); if (f.alt) a.push(one(f.alt)); if (f.part) { var p = one(f.part); p.t += ' (chỉ đỡ một phần)'; a.push(p); }
     if (f.site) {
-      var s = f.site, m = s.plan ? 'Trùng vị trí số ' + s.plan.n + ' (' + s.plan.xa + ') trong danh sách 40 trạm đề xuất 2027. ' : '';
+      var s = f.site, m = s.plan ? 'Gần vị trí số ' + s.plan.n + ' (' + s.plan.xa + ') trong danh sách 40 trạm đề xuất 2027. ' : '';
       a.push({ t: (s.small ? 'Lắp trạm nhỏ hoặc bộ lặp sóng' : 'Xây trạm mới') + ' tại ' + s.lat.toFixed(5) + ', ' + s.lon.toFixed(5), site: s,
-        d: (f.plan ? '' : f.tried ? 'Chỉnh tilt, azimuth hoặc thêm L900 ở các trạm trong 9 km không đủ phủ vùng này. ' : 'Không có trạm nào trong 9 km. ') + m + 'Cột ' + s.h + ' m, ' + (s.band === 'L900' ? 'L900 và L1800' : 'L1800') + (s.z != null ? ', mặt đất cao ' + s.z + ' m' : '') + '.' + gain(s) + (s.pop2 != null ? ' Khoảng ' + s.pop2 + ' dân trong bán kính 2 km quanh trạm.' : '') + (s.pop2 != null && s.pop2 < 100 ? ' Nơi này rất ít dân, chỉ nên làm khi tuyến đường quan trọng.' : '') + (s.used > 1 ? ' Vị trí này dùng chung cho ' + s.used + ' vùng yếu.' : '') + ' Cần khảo sát mặt bằng, nguồn điện và truyền dẫn.' });
+        d: (f.plan ? '' : f.tried ? 'Chỉnh tilt, azimuth hoặc thêm L900 ở các trạm trong 9 km không đủ phủ vùng này. ' : 'Không có trạm nào trong 9 km. ') + m + 'Cột ' + s.h + ' m, ' + (s.band === 'L900' ? 'L900 và L1800' : 'L1800') + (s.z != null ? ', mặt đất cao ' + s.z + ' m' : '') + '.' + gain(s) + (s.pop2 != null ? ' Khoảng ' + s.pop2 + ' dân trong bán kính 2 km quanh trạm.' : '') + (s.dan === false ? ' Quanh đây không có cụm dân cư, vị trí chỉ được chọn sát đường.' : cho(s)) + (s.pop2 != null && s.pop2 < 100 ? ' Nơi này rất ít dân, chỉ nên làm khi tuyến đường quan trọng.' : '') + (s.used > 1 ? ' Vị trí này dùng chung cho ' + s.used + ' vùng yếu.' : '') + ' Cần khảo sát mặt bằng, nguồn điện và truyền dẫn.' });
     }
     if (!a.length) a.push({ t: 'Cần khảo sát tại chỗ', d: 'Chưa tìm được phương án nào phủ được ít nhất 30% vùng này, kể cả trạm mới trong bán kính 2,5 km.' });
   } else if (x.type === 'cross') {
@@ -94,7 +96,7 @@ function go() {
   var all = [], T;
   l.reduce(function (p, n) { return p.then(function () { return X.readLog(n, 0, true); }).then(function (x) { all = all.concat(x); }); }, Promise.resolve()).then(function () { st('Đang nạp địa hình'); return data(); }).then(function (t) {
     T = t; if (!all.some(function (a) { return a.pos; })) throw new Error('Log không có toạ độ GPS');
-    var o = new O.Optimizer(all, X.S.cells, T, { planned: plan, nearRoad: MapData.nearRoad }), w = o.bins.filter(function (b) { return b.weak; });
+    var o = new O.Optimizer(all, X.S.cells, T, { planned: plan, road: MapData.road }), w = o.bins.filter(function (b) { return b.weak; });
     st('Đang nạp đường sá'); return MapData.load(w, 2800).then(function () { return o.run(function (i, n) { st('Đang tính phương án ' + i + '/' + n); }); });
   }).then(function (r) { MapData.free(); res = r; res.T = T; kind = ''; names = l.length > 1 ? l.length + ' log' : 'Log ' + l[0].replace(/\.jsonl$/, ''); busy = false; render(); }, function (e) { busy = false; render(); X.toast(e.message || 'Không phân tích được'); });
 }
@@ -154,5 +156,5 @@ function kml() {
   o += '<Folder><name>Trạm mới đề xuất</name>'; res.items.forEach(function (x) { var s = x.fix && x.fix.site; if (!s || seen[s.id]) return; seen[s.id] = 1; o += '<Placemark><name>' + E('Trạm mới ' + s.id) + '</name><styleUrl>#new</styleUrl><description>' + E(options(x).filter(function (a) { return a.site; })[0].d) + '</description><Point><coordinates>' + s.lon + ',' + s.lat + '</coordinates></Point></Placemark>'; });
   return o + '</Folder></Document></kml>';
 }
-return { render: render, clear: clear, terrain: data, planned: function () { return plan || []; }, place: place };
+return { render: render, clear: clear, terrain: data, planned: function () { return plan || []; }, place: place, cho: cho };
 };

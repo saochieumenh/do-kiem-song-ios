@@ -408,7 +408,7 @@ $('bMe').classList.toggle('on', P.follow); $('bNb').classList.toggle('on', P.nb)
 $('legend').innerHTML = ['≥ -85', '≥ -95', '≥ -105', '≥ -115', '< -115'].map(function (t, i) { return '<div><i style="background:' + C.CLASSES[i].color + '"></i>' + E(t) + '</div>'; }).join('');
 var XO = { $: $, N: N, S: S, map: map, base: base, km: km, toast: toast, readFile: readFile, readLog: readLog, sheet: sheet, closeSheet: closeSheet, page: page, shortName: shortName, sectorPts: sectorPts, unfollow: function () { P.follow = false; $('bMe').classList.remove('on'); } };
 var opt = OptUI(XO);
-XO.terrain = opt.terrain; XO.planned = opt.planned; XO.place = opt.place;
+XO.terrain = opt.terrain; XO.planned = opt.planned; XO.place = opt.place; XO.cho = opt.cho;
 XO.bar = function (t, off) { var e = $('lop'); e.hidden = false; e.querySelector('span').textContent = t; e.querySelector('button').onclick = function () { e.hidden = true; closeSheet(); off(); }; };
 var den = DenUI(XO);
 document.querySelectorAll('.seg button').forEach(function (b) { b.onclick = function () { document.querySelectorAll('.seg button').forEach(function (e) { e.classList.toggle('on', e === b); }); $('den').hidden = b.dataset.s !== 'den'; $('opt').hidden = b.dataset.s !== 'opt'; }; });

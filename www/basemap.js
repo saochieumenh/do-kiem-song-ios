@@ -140,18 +140,20 @@ window.MapData = {
     return Promise.all([chunk(0, 0, 0).then(function (d) { top = d; })].concat(k.map(function (q) { return chunk(2, want[q][1], want[q][2]).then(function (d) { held[q] = d; }); })));
   },
   free: function () { held = {}; },
-  nearRoad: function (p, m) {
-    var c = merc(p), x = c.x, y = c.y, r = m / 40075017 / Math.cos(p.lat * Math.PI / 180), B = held[Math.floor(x * 2048) + '_' + Math.floor(y * 2048)]; if (!B) return top === null;
+  /* Đường công cộng gần nhất trong m mét (không tính đường mòn, đường rẫy, ngõ riêng). Trả về điểm trên đường, loại và tên đường. */
+  road: function (p, m) {
+    var c = merc(p), x = c.x, y = c.y, u = 40075017 * Math.cos(p.lat * Math.PI / 180), r = m / u, B = held[Math.floor(x * 2048) + '_' + Math.floor(y * 2048)], best = null, bd = r * r; if (!B) return null;
     for (var gx = Math.floor((x - r) * B.G); gx <= Math.floor((x + r) * B.G); gx++) for (var gy = Math.floor((y - r) * B.G); gy <= Math.floor((y + r) * B.G); gy++) {
       var l = B.grid.get(gx * 65536 + gy) || [];
       for (var i = 0; i < l.length; i++) {
-        var f = l[i], b = f * 4; if (B.box[b] > x + r || B.box[b + 2] < x - r || B.box[b + 1] > y + r || B.box[b + 3] < y - r || /water|river|stream|commune|province|rail/.test(B.h.cls[B.cls[f]])) continue;
+        var f = l[i], b = f * 4; if (B.box[b] > x + r || B.box[b + 2] < x - r || B.box[b + 1] > y + r || B.box[b + 3] < y - r || !/^(trunk|primary|secondary|tertiary|unclassified|residential)$/.test(B.h.cls[B.cls[f]])) continue;
         for (var j = B.start[f]; j < B.start[f + 1] - 1; j++) {
-          var ax = B.xy[j * 2] - x, ay = B.xy[j * 2 + 1] - y, dx = B.xy[j * 2 + 2] - x - ax, dy = B.xy[j * 2 + 3] - y - ay, t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1))), ux = ax + t * dx, uy = ay + t * dy; if (ux * ux + uy * uy < r * r) return true;
+          var ax = B.xy[j * 2] - x, ay = B.xy[j * 2 + 1] - y, dx = B.xy[j * 2 + 2] - x - ax, dy = B.xy[j * 2 + 3] - y - ay, t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1))), ux = ax + t * dx, uy = ay + t * dy, d = ux * ux + uy * uy;
+          if (d < bd) { bd = d; best = { x: x + ux, y: y + uy, f: f }; }
         }
       }
     }
-    return false;
+    return best && { d: Math.sqrt(bd) * u, lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * best.y))) * 180 / Math.PI, lon: (best.x - 0.5) * 360, cls: B.h.cls[B.cls[best.f]], name: B.h.names[B.nm[best.f]] || '' };
   },
   reset: function () { store.clear(); top = null; if (MapData.changed) MapData.changed(); },
   labels: function () { return top ? top.h.labels : []; }
