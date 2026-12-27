@@ -125,6 +125,9 @@ final class MainController: UIViewController, WKUIDelegate, WKNavigationDelegate
             let to = cel.appendingPathComponent(t + ".cel"); try? fm.removeItem(at: to)
             guard (try? fm.moveItem(at: cel.appendingPathComponent(safe(a[0])), to: to)) != nil else { return false }
             engine.reloadCells(); return true
+        case "ghiCel":
+            guard a.count == 2, let t = a[0] as? String, ["3G", "4G", "5G"].contains(t), let d = (a[1] as? String)?.data(using: .utf8), (try? d.write(to: cel.appendingPathComponent(t + ".cel"), options: .atomic)) != nil else { return false }
+            engine.reloadCells(); return true
         case "dropCel": if safe(a.first).hasPrefix("in_") { try? fm.removeItem(at: cel.appendingPathComponent(safe(a.first))) }
         case "save": share(safe(a.first), a.count > 1 ? a[1] as? String ?? "" : "")
         case "paste": return UIPasteboard.general.string ?? ""
@@ -138,7 +141,7 @@ final class MainController: UIViewController, WKUIDelegate, WKNavigationDelegate
     /// Nội dung .kmz do giao diện đóng gói sẵn và gửi dạng base64.
     private func share(_ name: String, _ body: String) {
         let u = FileManager.default.temporaryDirectory.appendingPathComponent(name)
-        let d = name.hasSuffix(".kmz") ? Data(base64Encoded: body) : body.data(using: .utf8)
+        let d = name.hasSuffix(".kmz") || name.hasSuffix(".xlsx") ? Data(base64Encoded: body) : body.data(using: .utf8)
         guard let x = d, (try? x.write(to: u)) != nil else { toast("Không tạo được file"); return }
         present(UIActivityViewController(activityItems: [u], applicationActivities: nil), animated: true)
     }

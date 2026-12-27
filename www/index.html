@@ -14,6 +14,8 @@
   <button id="hpa" class="ho"><i><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-5A8 8 0 1 1 21 12z"/><path d="M12.8 8v4.5M12.8 15.6v.1"/></svg></i><span><b>Xử lý phản ánh</b><span class="sub"></span></span></button>
   <button id="hdo" class="ho"><i><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></svg></i><span><b>Đo tuyến</b><span class="sub"></span></span></button>
   <button id="htr" class="ho"><i><svg viewBox="0 0 24 24"><path d="M12 10v11M8.5 21h7M8 14a5.6 5.6 0 0 1 0-8M16 6a5.6 5.6 0 0 1 0 8M5.2 16.8a9.6 9.6 0 0 1 0-13.6M18.8 3.2a9.6 9.6 0 0 1 0 13.6"/></svg></i><span><b>Tìm trạm</b><span class="sub">Xem thông số từng cell và chỉ đường tới trạm</span></span></button>
+  <h2>Audit và phiếu</h2>
+  <div class="box hl" id="hql"></div>
   <h2>Phân tích</h2>
   <div class="box hl"><button data-m="den"><b>Điểm đen</b><span class="sub">Khu đông dân thiếu sóng, nơi nên đặt trạm</span></button><button data-m="opt"><b>Phân tích log đo</b><span class="sub">Tìm lõm sóng, chéo sector và cách chỉnh</span></button><button data-m="ss"><b>So sánh trước và sau</b><span class="sub">Kiểm chứng sau khi chỉnh trạm</span></button><button data-m="pci"><b>Kiểm tra PCI</b><span class="sub">Soát PCI trùng, dễ nhầm từ cellfile</span></button></div>
  </section>
@@ -40,6 +42,7 @@
  <section id="p-sig" class="page pad"><div id="sig"></div><canvas id="chart" height="150"></canvas><div id="nb"></div></section>
  <section id="p-log" class="page pad"><h1>Nhật ký đo</h1><div id="logs"></div></section>
  <section id="p-opt" class="page pad"><button id="optB">Trang chính</button><h1 id="optH">Phản ánh khách hàng</h1><div class="seg" hidden><button data-s="den">Điểm đen</button><button data-s="opt">Log đo</button><button data-s="ss">So sánh</button><button data-s="pci">PCI</button></div><div id="pa"></div><div id="den" hidden></div><div id="ss" hidden></div><div id="pci" hidden></div><div id="opt" hidden></div></section>
+ <section id="p-ql" class="page pad"><button id="qlB">Quay lại</button><h1 id="qlH"></h1><div id="ql"></div></section>
  <section id="p-set" class="page pad"><h1>Cài đặt</h1><div id="set"></div></section>
 </main>
 <nav>
@@ -50,7 +53,8 @@
  <button data-p="set"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Cài đặt</button>
 </nav>
 <div id="find" hidden><div class="bar"><input id="q" type="search" placeholder="Tên cell, tên trạm, mã CSHT, eNodeB ID hoặc PCI" autocomplete="off"><button id="qx">Đóng</button></div><div id="qr"></div></div>
+<div id="chup" hidden></div>
 <div id="bc" hidden></div>
 <div id="toast" hidden></div>
-<script src="lib/leaflet.js"></script><script src="core.js"></script><script src="mapdata.js"></script><script src="basemap.js"></script><script src="trail.js"></script><script src="opt.js"></script><script src="optui.js"></script><script src="den.js"></script><script src="denui.js"></script><script src="pci.js"></script><script src="pciui.js"></script><script src="sosanh.js"></script><script src="sosanhui.js"></script><script src="tuyen.js"></script><script src="phananh.js"></script><script src="phananhui.js"></script><script src="baocao.js"></script><script src="update.js"></script><script src="native.js"></script><script src="app.js"></script>
+<script src="lib/leaflet.js"></script><script src="core.js"></script><script src="mapdata.js"></script><script src="basemap.js"></script><script src="trail.js"></script><script src="opt.js"></script><script src="optui.js"></script><script src="den.js"></script><script src="denui.js"></script><script src="pci.js"></script><script src="pciui.js"></script><script src="sosanh.js"></script><script src="sosanhui.js"></script><script src="tuyen.js"></script><script src="phananh.js"></script><script src="phananhui.js"></script><script src="baocao.js"></script><script src="audit.js"></script><script src="xlsx.js"></script><script src="may.js"></script><script src="phieuui.js"></script><script src="update.js"></script><script src="native.js"></script><script src="app.js"></script>
 </body></html>

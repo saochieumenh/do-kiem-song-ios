@@ -31,7 +31,7 @@ Bao.prototype.mau = function (a, tay) {
   if (id && cu && cu !== id && a.t - this.luc >= 5000) { this.luc = a.t; return 'doi'; }
   return '';
 };
-var LOI = { mat: 'Mất sóng', co: 'Có sóng lại', doi: 'Đổi cell', du: 'Đã đủ dữ liệu' };
+var LOI = { mat: 'Mất sóng', co: 'Có sóng lại', doi: 'Đổi cell', du: 'Đã đủ dữ liệu', phieu: 'Có phiếu mới' };
 /* Chất lượng (nhiễu): ưu tiên SINR; máy không báo SINR thì dùng RSRQ, 3G dùng Ec/No. */
 var QC = ['Rất sạch', 'Sạch', 'Nhiễu nhẹ', 'Nhiễu', 'Nhiễu nặng'], QT = { SINR: [20, 13, 5, 0], RSRQ: [-9, -11.5, -14, -17], 'Ec/No': [-6, -8, -11, -14] };
 function noiseOf(m) {

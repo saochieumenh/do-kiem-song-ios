@@ -31,7 +31,7 @@ function render() {
   on('ado', function () { if (!moi.pos) { X.toast('Chưa có vị trí nhà khách'); return; } var t = { id: Date.now(), t: Date.now(), loai: moi.loai, ma: moi.ma.trim(), lat: moi.pos.lat, lon: moi.pos.lon, logs: [], sau: [], nha: [], cach: moi.cach }; try { t.noi = X.place(t); } catch (e) { } ds.unshift(t); luu(); moi = null; mo = t; batDau(t, 'logs', t.cach); });
   on('abk', function () { mo = null; render(); }); on('ado1', function () { batDau(mo, 'logs', 'tuyen'); }); on('ado3', function () { batDau(mo, 'logs', 'nha'); }); on('ado2', function () { batDau(mo, 'sau', theoTuyen(mo) ? 'tuyen' : 'nha'); }); on('apt', function () { chay(mo); }); on('abm', function () { xem(mo); });
   on('ass', function () { var a = coLog(mo.logs), b = coLog(mo.sau); if (!a.length || !b.length) { X.toast('Log đo đã bị xoá nên không so sánh được'); return; } X.soSanh(a, b); });
-  on('axg', function () { mo.xong = !mo.xong; luu(); render(); }); on('acp', function () { chep(baoCao(mo)); }); on('abc', function () { trang(mo); });
+  on('axg', function () { mo.xong = !mo.xong; luu(); render(); }); on('acp', function () { X.chep(baoCao(mo), 'Đã chép báo cáo, dán vào Zalo hoặc email'); }); on('abc', function () { trang(mo); }); on('aph', function () { lapPhieu(mo, this); });
   on('axo', function () { if (xoa !== mo.id) { xoa = mo.id; $('axo').textContent = 'Bấm lần nữa để xoá'; return; } ds.splice(ds.indexOf(mo), 1); luu(); mo = null; render(); });
 }
 function nut(t, k, v, ten) { return '<button data-k="' + k + ':' + v + '" class="' + (t[k] === v ? 'on' : '') + '">' + ten + '</button>'; }
@@ -45,11 +45,11 @@ function mot(t) {
   if (k && !busy) {
     h += '<h2>' + E(k.nn[0].t) + '</h2><p class="sub">' + E(k.nn[0].g) + (k.chac ? '' : ' Số đo còn ít nên kết luận này chưa chắc chắn.') + '</p>';
     h += '<div class="box"><table class="tb"><tr><th></th><th>Ngoài trời</th><th>Trong nhà</th></tr>' + [['Mức thu RSRP', dbm(k.n.lvl), k.i ? dbm(k.i.lvl) : 'chưa đo'], ['SINR', k.n.snr == null ? 'không có' : String(k.n.snr).replace('.', ',') + ' dB', k.i ? k.i.snr == null ? 'không có' : String(k.i.snr).replace('.', ',') + ' dB' : 'chưa đo'], ['Mất sóng', Math.round(k.n.mat * 100) + '%', k.i ? Math.round(k.i.mat * 100) + '%' : 'chưa đo'], ['Điểm bị nhiễu', k.nhieu == null ? 'không rõ' : Math.round(k.nhieu * 100) + '%', '']].map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td>' + r[2] + '</td></tr>'; }).join('') + '</table><p class="sub">' + E((k.do || 'Đã đo quanh nhà khách') + (k.cell ? '. Cell chính là ' + k.cell + '.' : '.')) + '</p></div>';
-    Object.keys(A.NHOM).forEach(function (g) { var l = k.viec.filter(function (v) { return v.nhom === g; }); if (!l.length) return; h += '<div class="box"><b style="color:' + MAU[g] + '">' + A.NHOM[g] + '</b>' + l.slice(0, 5).map(function (v, i) { return '<div class="row"><b>' + (i + 1) + '. ' + E(v.t) + '</b><div class="sub">' + E(v.d) + '</div></div>'; }).join('') + '</div>'; });
+    Object.keys(A.NHOM).forEach(function (g) { var l = k.viec.filter(function (v) { return v.nhom === g; }); if (!l.length) return; h += '<div class="box"><b style="color:' + MAU[g] + '">' + A.NHOM[g] + '</b>' + (g === 'he' ? '<p class="sub">Đây là đề xuất tính theo cellfile, có thể khác thực tế. Hãy kiểm tra tilt và azimuth thật tại trạm trước khi chỉnh.</p>' : '') + l.slice(0, 5).map(function (v, i) { return '<div class="row"><b>' + (i + 1) + '. ' + E(v.t) + '</b><div class="sub">' + E(v.d) + '</div></div>'; }).join('') + '</div>'; });
     if (k.nn.length > 1) h += '<div class="box"><b>Nguyên nhân khác có thể góp phần</b>' + k.nn.slice(1, 5).map(function (x) { return '<div class="row"><b>' + E(x.t) + '</b><div class="sub">' + E(x.g) + '</div></div>'; }).join('') + '</div>';
     h += '<div class="box"><b>Sau khi xử lý</b><p class="sub">Đo lại những chỗ đã đo lần trước để chứng minh đã cải thiện' + (t.sau.length ? '. Đã đo lại ' + t.sau.length + ' lần.' : '.') + '</p><div class="btns"><button class="b" id="ado2">Đo lại</button>' + (t.sau.length ? '<button class="b p" id="ass">So sánh trước và sau</button>' : '') + '<button class="b" id="axg">' + (t.xong ? 'Mở lại phản ánh' : 'Đánh dấu đã xử lý') + '</button></div></div>';
   }
-  return h + '<div class="btns">' + (k ? '<button class="b p" id="abc">Báo cáo một trang</button><button class="b" id="acp">Chép chữ</button>' : '') + '<button class="b r" id="axo">Xoá phản ánh</button></div>';
+  return h + '<div class="btns">' + (k ? '<button class="b p" id="aph">Lập phiếu gửi admin</button><button class="b" id="abc">Báo cáo một trang</button><button class="b" id="acp">Chép chữ</button>' : '') + '<button class="b r" id="axo">Xoá phản ánh</button></div>';
 }
 
 /* ---------- Đo quanh nhà ---------- */
@@ -115,6 +115,12 @@ function baoCao(t) {
   var k = t.kq, s = [ten(t) + ', ' + A.LOAI[t.loai], 'Vị trí: ' + t.lat.toFixed(5) + ', ' + t.lon.toFixed(5) + (t.noi ? ' (' + t.noi + ')' : ''), 'Đo lúc ' + gio(t.t) + (k.do ? '. ' + k.do : ''), 'Ngoài trời: RSRP ' + dbm(k.n.lvl) + (k.n.snr == null ? '' : ', SINR ' + k.n.snr + ' dB') + (k.i ? '. Trong nhà: ' + dbm(k.i.lvl) : ''), 'Nguyên nhân: ' + k.nn[0].t + '. ' + k.nn[0].g + (k.chac ? '' : ' (chưa chắc chắn, cần đo thêm)')];
   Object.keys(A.NHOM).forEach(function (g) { var l = k.viec.filter(function (v) { return v.nhom === g; }).slice(0, 5); if (l.length) s.push('\n' + A.NHOM[g] + ':\n' + l.map(function (v, i) { return (i + 1) + '. ' + v.t; }).join('\n')); }); return s.join('\n');
 }
+/* Phiếu gửi admin tỉnh: số đo trước, số đo của lần đo lại gần nhất, nguyên nhân và phương án app đề xuất. */
+async function lapPhieu(t, b) {
+  var k = t.kq, so = [['Nguyên nhân', k.nn[0].t + '. ' + k.nn[0].g], ['Đo trước xử lý', 'Ngoài trời ' + dbm(k.n.lvl) + (k.n.snr == null ? '' : ', SINR ' + k.n.snr + ' dB') + (k.i ? '. Trong nhà ' + dbm(k.i.lvl) : '')]], f = coLog(t.sau.slice(-1)); b.disabled = true;
+  if (f.length) try { var l = (await X.readLog(f[0], 0, true)).filter(function (a) { return a.main; }), tb = function (g) { var v = l.map(function (a) { return a.main[g]; }).filter(function (x) { return x != null; }).sort(function (x, y) { return x - y; }); return v.length ? v[v.length >> 1] : null; }; if (l.length) so.push(['Đo sau xử lý', 'Trung vị ' + dbm(tb('lvl')) + (tb('snr') == null ? '' : ', SINR ' + tb('snr') + ' dB') + ', ' + l.length + ' điểm']); } catch (e) { }
+  so.push(['App đề xuất', k.viec.slice(0, 5).map(function (v) { return v.t; }).join('. ')]); X.phieu.pakh({ pa: t.id, lat: t.lat, lon: t.lon, ten: ten(t) + ', ' + A.LOAI[t.loai].toLowerCase(), mo: (t.noi ? t.noi + ', ' : '') + 'phản ánh lúc ' + gio(t.t), so: so });
+}
 /* Báo cáo một trang: bản đồ các chỗ đã đo, số đo, nguyên nhân và việc cần làm. */
 async function trang(t) {
   var k = t.kq, l = [], f = coLog(t.logs); X.toast('Đang tạo báo cáo');
@@ -126,10 +132,6 @@ async function trang(t) {
     diem: l, nha: t, tram: Object.keys(tr).map(function (q) { return tr[q]; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 1).map(function (q) { return q.c; }), hop: hop,
     ket: k.nn[0].t, giai: k.nn[0].g + (k.chac ? '' : ' Số đo còn ít nên kết luận này chưa chắc chắn.'),
     muc: Object.keys(A.NHOM).map(function (g) { return { t: A.NHOM[g], mau: MAU[g], viec: k.viec.filter(function (v) { return v.nhom === g; }).slice(0, 3).map(function (v) { return { t: v.t, d: v.d }; }) }; }) });
-}
-function chep(s) {
-  function cu() { var e = document.createElement('textarea'); e.value = s; e.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(e); e.focus(); e.select(); e.setSelectionRange(0, s.length); var ok = false; try { ok = document.execCommand('copy'); } catch (x) { } e.remove(); X.toast(ok ? 'Đã chép báo cáo, dán vào Zalo hoặc email' : 'Máy không cho chép'); }
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(function () { X.toast('Đã chép báo cáo, dán vào Zalo hoặc email'); }, cu); else cu();
 }
 function csv() {
   return X.csv([['Thời gian', 'Mã', 'Loại', 'Vĩ độ', 'Kinh độ', 'Nơi', 'Trạng thái', 'RSRP ngoài trời', 'SINR ngoài trời', 'RSRP trong nhà', 'Cell chính', 'Nguyên nhân', 'Nhận định', 'Việc tại chỗ', 'Việc trên hệ thống', 'Việc đầu tư']].concat(ds.map(function (t) { var k = t.kq; function v(g) { return k ? k.viec.filter(function (x) { return x.nhom === g; }).slice(0, 5).map(function (x) { return x.t; }).join('; ') : ''; } return [C.stamp(t.t).slice(0, 16), t.ma, A.LOAI[t.loai], t.lat.toFixed(6), t.lon.toFixed(6), t.noi, tt(t)[0], k ? k.n.lvl : '', k ? k.n.snr : '', k && k.i ? k.i.lvl : '', k ? k.cell : '', k ? k.nn[0].t : '', k ? k.nn[0].g : '', v('cho'), v('he'), v('tu')]; })));

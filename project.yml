@@ -3,8 +3,8 @@ options: { bundleIdPrefix: vn.gialai, deploymentTarget: { iOS: "16.0" } }
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "3.1"
-    CURRENT_PROJECT_VERSION: "31"
+    MARKETING_VERSION: "4.0"
+    CURRENT_PROJECT_VERSION: "40"
     TARGETED_DEVICE_FAMILY: "1"
     CODE_SIGNING_ALLOWED: "NO"
 targets:
@@ -32,6 +32,9 @@ targets:
         UIBackgroundModes: [location, audio]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSLocationWhenInUseUsageDescription: Dùng vị trí để vẽ đường nối từ máy tới trạm và ghi log đo.
+        NSCameraUsageDescription: Chụp ảnh hiện trường để gửi kèm phiếu audit và phiếu xử lý phản ánh.
+        NSMotionUsageDescription: Dùng la bàn để đo hướng anten.
+        NSPhotoLibraryUsageDescription: Chọn ảnh hiện trường có sẵn để gửi kèm phiếu.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false

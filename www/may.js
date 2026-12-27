@@ -1,0 +1,65 @@
+/* Nối với máy chủ chung: đăng nhập, đồng bộ cellfile và thay đổi đã duyệt, hàng đợi gửi phiếu. Mất mạng thì phiếu nằm trong máy, có mạng lại tự gửi. */
+window.May = function (X) {
+'use strict';
+var A = window.Audit, GOC = window.MAY_CHU || 'https://do-kiem-song.vnptnet.workers.dev/api/', KEY = 'taikhoan', KD = 'dongbo';
+function doc(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+function ghi(k, v) { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); }
+var tk = doc(KEY), moi = tk && tk.moi || 0, dang = null, gui = null, nghe = function () { };
+
+/* ---------- Kho phiếu trong máy ---------- */
+var db = null;
+function mo() { return db = db || new Promise(function (ok, no) { var r = indexedDB.open('phieu', 1); r.onupgradeneeded = function () { r.result.createObjectStore('p', { keyPath: 'id' }); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { db = null; no(new Error('Máy không mở được bộ nhớ để lưu phiếu')); }; }); }
+function tx(m, f) { return mo().then(function (d) { return new Promise(function (ok, no) { var t = d.transaction('p', m), q = f(t.objectStore('p')); t.oncomplete = function () { ok(q && q.result); }; t.onerror = t.onabort = function () { no(new Error('Bộ nhớ máy đầy, không lưu được phiếu')); }; }); }); }
+var kho = { luu: function (p) { return tx('readwrite', function (s) { return s.put(p); }); }, lay: function (i) { return tx('readonly', function (s) { return s.get(i); }); }, xoa: function (i) { return tx('readwrite', function (s) { return s.delete(i); }); },
+  het: function () { return tx('readonly', function (s) { return s.getAll(); }).then(function (l) { return l.filter(function (p) { return tk && p.uid === tk.nguoi.id; }).sort(function (a, b) { return b.luc - a.luc; }); }); } };
+
+/* ---------- Gọi máy chủ ---------- */
+function goi(m, p, b, tho) {
+  var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 45000), the = tk && tk.the, h = {}; if (the) h.Authorization = 'Bearer ' + the;
+  return fetch(GOC + p, { method: m, headers: h, body: b == null ? undefined : typeof b === 'string' ? b : JSON.stringify(b), signal: c.signal, cache: 'no-store' }).then(function (r) {
+    return r.text().then(function (s) {
+      if (r.ok) return tho ? s : JSON.parse(s); var o = {}; try { o = JSON.parse(s); } catch (e) { }
+      if (r.status === 401 && the && tk && tk.the === the) { dangXuat(); X.toast(o.loi || 'Hãy đăng nhập lại'); }
+      var e = new Error(o.loi || 'Máy chủ trả lỗi ' + r.status); e.ma = r.status; throw e;
+    });
+  }, function () { var e = new Error('Chưa nối được máy chủ, kiểm tra mạng rồi thử lại'); e.mang = true; throw e; }).finally(function () { clearTimeout(t); });
+}
+/* Kéo dài mật khẩu mất khoảng một giây trên điện thoại: cho màn hình kịp vẽ trước. */
+function khoa(mk, ten) { return new Promise(function (ok) { setTimeout(function () { ok(A.khoa(mk, ten)); }, 40); }); }
+function vao(ten, mk) { ten = ten.trim().toLowerCase(); return khoa(mk, ten).then(function (k) { return goi('POST', 'vao', { tk: ten, k: k }); }).then(function (r) { tk = r; moi = 0; ghi(KEY, tk); nghe(); if (!tk.nguoi.doi) dongBo(); return tk.nguoi; }); }
+function doiMk(cu, mk) { var t = tk.nguoi.tk; return khoa(cu, t).then(function (a) { return khoa(mk, t).then(function (b) { return goi('POST', 'doi-mk', { cu: a, moi: b }); }); }).then(function () { tk.nguoi.doi = false; ghi(KEY, tk); nghe(); dongBo(); }); }
+function dangXuat() { tk = null; moi = 0; ghi(KEY, null); nghe(); }
+function ra() { return goi('POST', 'ra', {}).catch(function () { }).then(dangXuat); }
+
+/* ---------- Đồng bộ ---------- */
+function celFile(t) { return X.readFile('cel/' + t + '.cel').catch(function () { return ''; }); }
+async function lamDongBo() {
+  var n = tk.nguoi, d = doc(KD), r, doi = [], cu = moi, sua = false, tin = []; if (!d || d.tinh !== n.tinh) d = { tinh: n.tinh, sau: 0, cel: {} };
+  r = await goi('GET', 'dong-bo?sau=' + d.sau); if (!tk) return; tk.nguoi = r.nguoi; moi = r.moi;
+  var tai = r.cel.filter(function (c) { return d.cel[c.tech] !== c.ban; });
+  if (n.vai !== 'chu') {
+    for (var i = 0; i < tai.length; i++) { var s = await goi('GET', 'cellfile/' + tai[i].tech, null, true), q = window.Core.parseCel(s); if (q.tech !== tai[i].tech) throw new Error('Cellfile trên máy chủ không đúng loại'); if (!X.N.ghiCel || !X.N.ghiCel(q.tech, s)) throw new Error('Máy không lưu được cellfile'); X.nguon(q.tech, tai[i].ten + ', admin cập nhật ' + window.Core.stamp(tai[i].luc).slice(0, 16)); sua = true; }
+    if (tai.length && d.sau) { d.sau = 0; r = await goi('GET', 'dong-bo?sau=0'); }      // file mới: xét lại mọi thay đổi đã duyệt từ đầu
+    doi = r.doi; while (r.doi.length === 2000) { r = await goi('GET', 'dong-bo?sau=' + doi[doi.length - 1].id); doi = doi.concat(r.doi); }
+    for (var g of ['3G', '4G', '5G']) { if (!doi.some(function (x) { return x.tech === g; })) continue; var t = await celFile(g), y = A.sua(t, doi, g); if (y.n) { if (!X.N.ghiCel || !X.N.ghiCel(g, y.text)) throw new Error('Máy không lưu được cellfile'); sua = true; } }
+    if (doi.length) d.sau = doi[doi.length - 1].id; r.cel.forEach(function (c) { d.cel[c.tech] = c.ban; }); ghi(KD, d);
+    if (sua) { await X.napCel(); tin.push(tai.length ? 'Đã nhận cellfile mới của tỉnh' : 'Cellfile đã cập nhật theo phiếu được duyệt'); }
+  }
+  if (!tk) return; if (moi > cu) { tin.unshift(n.vai === 'admin' ? 'Có ' + moi + ' phiếu chờ duyệt' : 'Admin đã trả lời ' + moi + ' phiếu của bạn'); X.bao('phieu'); } if (tin.length) X.toast(tin.join('. ')); tk.moi = moi; ghi(KEY, tk);
+}
+function dongBo() { if (!tk || tk.nguoi.doi || navigator.onLine === false) return Promise.resolve(); if (!dang) dang = lamDongBo().catch(function (e) { if (!e.mang) console.warn('Đồng bộ', e); return e; }).then(function (e) { dang = null; nghe(); hangDoi(); return e; }); return dang; }
+
+/* ---------- Gửi phiếu ---------- */
+async function guiMot(p) {
+  var r = await goi('POST', 'phieu', { id: p.id, loai: p.loai, ten: p.ten, csht: p.csht, soanh: p.anh.length, nd: p.nd });
+  if (!r.xong) { for (var i = 0; i < p.anh.length; i++) { p.tien = i + '/' + p.anh.length + ' ảnh'; nghe(p); await goi('PUT', 'phieu/' + p.id + '/anh/' + i, { nhan: p.anh[i].nhan, d: p.anh[i].d }); } p.so = (await goi('POST', 'phieu/' + p.id + '/xong', {})).so; }
+  delete p.tien; delete p.loi; p.tt = 'gui'; await kho.luu(p);
+}
+function hangDoi() {
+  if (gui || !tk || tk.nguoi.vai !== 'ktv' || tk.nguoi.doi || navigator.onLine === false) return gui || Promise.resolve();
+  gui = (async function () { var l = (await kho.het()).filter(function (p) { return p.tt === 'cho'; }).reverse(); for (var p of l) { try { await guiMot(p); X.toast('Đã gửi phiếu ' + p.ten); } catch (e) { delete p.tien; if (e.mang || !tk) break; p.loi = e.message; if (e.ma === 400 || e.ma === 403 || e.ma === 413) p.tt = 'nhap'; await kho.luu(p); } nghe(); } })().catch(function (e) { X.toast(e.message); }).then(function () { gui = null; nghe(); }); return gui;
+}
+function dayCel(tech, text, ten, so) { return goi('PUT', 'cellfile/' + tech + '?ten=' + encodeURIComponent(ten.slice(0, 120)) + '&so=' + so, text); }
+setInterval(function () { if (!document.hidden) dongBo(); }, 120000); window.addEventListener('online', function () { dongBo(); }); document.addEventListener('visibilitychange', function () { if (!document.hidden) dongBo(); });
+return { goi: goi, vao: vao, ra: ra, doiMk: doiMk, khoa: khoa, dongBo: dongBo, hangDoi: hangDoi, dayCel: dayCel, kho: kho, nguoi: function () { return tk && tk.nguoi; }, la: function (v) { return !!tk && !tk.nguoi.doi && tk.nguoi.vai === v; }, moi: function () { return moi; }, nghe: function (f) { nghe = f; } };
+};
