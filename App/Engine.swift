@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreLocation
 import JavaScriptCore
 import UIKit
@@ -15,6 +16,9 @@ final class Engine: NSObject, CLLocationManagerDelegate {
     private(set) var recName: String?, recCount = 0, recSince = Date()
     private(set) var lastRead: Date?, lastFrame: Date?, lastText = ""
     var period = 2.0
+    /// Người dùng bật âm báo trong Cài đặt
+    var voiceOn = true
+    private let voice = AVSpeechSynthesizer()
 
     private let q = DispatchQueue(label: "engine")
     private let js = JSContext()!
@@ -144,8 +148,22 @@ final class Engine: NSObject, CLLocationManagerDelegate {
         q.async {
             let r = self.js.objectForKeyedSubscript("brief").call(withArguments: [json])?.toString() ?? "{}"
             let b = (try? JSONSerialization.jsonObject(with: Data(r.utf8))) as? [String: Any] ?? [:]
-            DispatchQueue.main.async { self.onSample?(json, b) }
+            DispatchQueue.main.async {
+                self.onSample?(json, b)
+                // Đang mở giao diện thì giao diện tự báo; ở đây chỉ báo khi đang ở Field Test hoặc app khác
+                if let t = b["noi"] as? String, UIApplication.shared.applicationState != .active { self.say(t) }
+            }
         }
+    }
+
+    /// Đọc câu báo ngắn (gọi trên main), không dừng nhạc hay chỉ đường của app khác.
+    func say(_ t: String) {
+        guard voiceOn else { return }
+        let s = AVAudioSession.sharedInstance()
+        if s.category != .playback { try? s.setCategory(.playback, options: .mixWithOthers) }
+        try? s.setActive(true)
+        let u = AVSpeechUtterance(string: t); u.voice = AVSpeechSynthesisVoice(language: "vi-VN")
+        voice.speak(u)
     }
 
     func startLog() -> String {

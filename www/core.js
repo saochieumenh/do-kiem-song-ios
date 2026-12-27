@@ -21,6 +21,17 @@ function levelOf(dbm) {
   for (var i = 0; i < CLASSES.length; i++) if (dbm >= CLASSES[i].min)
     return { color: CLASSES[i].color, label: CLASSES[i].label, idx: i };
 }
+/* Âm báo khi đo: nhận từng mẫu, trả về 'mat' (mất sóng), 'co' (có sóng lại), 'doi' (đổi cell) hoặc ''.
+   Mất sóng phải thấy hai mẫu liền. Đổi cell cách nhau ít nhất 5 giây mới báo. tay: iPhone không đọc được cell chưa phải là mất sóng. */
+function Bao() { this.n = 0; this.mat = false; this.cell = null; this.luc = 0; }
+Bao.prototype.mau = function (a, tay) {
+  if (!a.main) { if (tay || !a.pos && !this.cell) return ''; if (++this.n === 2 && !this.mat) { this.mat = true; return 'mat'; } return ''; }
+  var id = a.main.ci == null ? null : a.main.r + a.main.ci, cu = this.cell; this.n = 0; if (id) this.cell = id;
+  if (this.mat) { this.mat = false; return 'co'; }
+  if (id && cu && cu !== id && a.t - this.luc >= 5000) { this.luc = a.t; return 'doi'; }
+  return '';
+};
+var LOI = { mat: 'Mất sóng', co: 'Có sóng lại', doi: 'Đổi cell', du: 'Đã đủ dữ liệu' };
 /* Chất lượng (nhiễu): ưu tiên SINR; máy không báo SINR thì dùng RSRQ, 3G dùng Ec/No. */
 var QC = ['Rất sạch', 'Sạch', 'Nhiễu nhẹ', 'Nhiễu', 'Nhiễu nặng'], QT = { SINR: [20, 13, 5, 0], RSRQ: [-9, -11.5, -14, -17], 'Ec/No': [-6, -8, -11, -14] };
 function noiseOf(m) {
@@ -356,6 +367,6 @@ function parseShortcutLog(text, index) {
 }
 
 root.Core = { fixOcr: fixOcr, parseFieldTest: parseFieldTest, parseShortcutLog: parseShortcutLog, parseCel: parseCel, Index: Index, analyze: analyze, dist: dist, bearing: bearing, dest: dest, angDiff: angDiff, geometry: geometry,
-  levelOf: levelOf, noiseOf: noiseOf, interference: interference, QC: QC, CLASSES: CLASSES, bandOf: bandOf, toCsv: toCsv, toKml: toKml, summarize: summarize, idText: idText, stamp: stamp, esc: x };
+  levelOf: levelOf, Bao: Bao, LOI: LOI, noiseOf: noiseOf, interference: interference, QC: QC, CLASSES: CLASSES, bandOf: bandOf, toCsv: toCsv, toKml: toKml, summarize: summarize, idText: idText, stamp: stamp, esc: x };
 if (typeof module !== 'undefined') module.exports = root.Core;
 })(typeof window !== 'undefined' ? window : globalThis);

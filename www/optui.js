@@ -156,8 +156,8 @@ function kml() {
   o += '<Folder><name>Trạm mới đề xuất</name>'; res.items.forEach(function (x) { var s = x.fix && x.fix.site; if (!s || seen[s.id]) return; seen[s.id] = 1; o += '<Placemark><name>' + E('Trạm mới ' + s.id) + '</name><styleUrl>#new</styleUrl><description>' + E(options(x).filter(function (a) { return a.site; })[0].d) + '</description><Point><coordinates>' + s.lon + ',' + s.lat + '</coordinates></Point></Placemark>'; });
   return o + '</Folder></Document></kml>';
 }
-return { render: render, clear: clear, terrain: data, planned: function () { return plan || []; }, place: place, cho: cho, stamp: stamp,
+return { render: render, clear: clear, terrain: data, chon: function (n) { pickd = {}; pickd[n] = 1; res = null; render(); go(); }, planned: function () { return plan || []; }, place: place, cho: cho, stamp: stamp,
   /* Chạy phân tích Tối ưu trên một danh sách điểm đo, kèm lời giải thích và phương án cho từng vùng. */
-  phanTich: async function (list, it) { var T = await data(), o = new O.Optimizer(list, X.S.cells, T, { planned: plan, road: MapData.road, it: it }); await MapData.load(o.bins.filter(function (b) { return b.weak; }), 2800); try { var r = await o.run(); r.items.forEach(function (x) { x.why = why(x); x.viec = options(x); }); return r; } finally { MapData.free(); } },
+  phanTich: async function (list, it) { var T = await data(), o = new O.Optimizer(list, X.S.cells, T, { planned: plan, road: MapData.road, it: it }); await MapData.load(o.bins.filter(function (b) { return b.weak; }), 2800); try { var r = await o.run(); r.items.forEach(function (x) { x.why = why(x); x.viec = options(x); x.ten = title(x); x.kieu = TYPE[x.type]; }); return r; } finally { MapData.free(); } },
   csv: function (r) { return '\uFEFF' + r.map(function (l) { return l.map(q).join(','); }).join('\r\n') + '\r\n'; } };
 };

@@ -170,6 +170,20 @@ window.MapData = {
     });
     return o;
   },
+  /* Ảnh bản đồ cho báo cáo: khung w x h điểm vừa đủ chứa các điểm pts. Trả về {cv, xy(điểm)}; cv lớn gấp đôi khung. */
+  anh: function (pts, w, h, le) {
+    var c = pts.map(merc), x0 = 1, y0 = 1, x1 = 0, y1 = 0, z = 17; c.forEach(function (p) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); });
+    while (z > 7 && ((x1 - x0) * 256 * Math.pow(2, z) > w - 2 * le || (y1 - y0) * 256 * Math.pow(2, z) > h - 2 * le)) z--;
+    var k = 256 * Math.pow(2, z), o = { x: (x0 + x1) / 2 * k - w / 2, y: (y0 + y1) / 2 * k - h / 2 }, cv = document.createElement('canvas'), g = cv.getContext('2d'), lv = levelOf(z), s = Math.pow(2, z - LEVEL[lv].z), viec = []; cv.width = w * 2; cv.height = h * 2; g.scale(2, 2);
+    for (var tx = Math.floor(o.x / 256); tx <= Math.floor((o.x + w) / 256); tx++) for (var ty = Math.floor(o.y / 256); ty <= Math.floor((o.y + h) / 256); ty++) (function (q) {
+      viec.push(chunk(lv, Math.floor(q.x / s), Math.floor(q.y / s)).then(function (D) { g.drawImage(window.BaseMap.prototype.paint(document.createElement('canvas'), q, D), q.x * 256 - o.x, q.y * 256 - o.y, 256, 256); }));
+    })({ x: tx, y: ty, z: z });
+    return Promise.all(viec).then(function () { return Promise.all([chunk(0, 0, 0)].concat(z < 11 ? [] : chunksIn(lv, o.x / k, o.y / k, (o.x + w) / k, (o.y + h) / k).map(function (a) { return chunk(a[0], a[1], a[2]); }))); }).then(function (d) {
+      var n = document.createElement('canvas');
+      if (d[0]) { window.BaseLabels.prototype.paint.call({ c: n, _map: { getSize: function () { return { x: w, y: h }; }, getZoom: function () { return z; }, getPixelBounds: function () { return { min: o }; }, containerPointToLayerPoint: function () { return L.point(0, 0); } } }, d[0], d.slice(1).filter(Boolean)); g.drawImage(n, 0, 0, w, h); }
+      return { cv: cv, g: g, xy: function (p) { var m = merc(p); return [m.x * k - o.x, m.y * k - o.y]; } };
+    });
+  },
   reset: function () { store.clear(); top = null; if (MapData.changed) MapData.changed(); },
   labels: function () { return top ? top.h.labels : []; }
 };
