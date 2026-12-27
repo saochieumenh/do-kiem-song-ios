@@ -86,7 +86,7 @@ final class MainController: UIViewController, WKUIDelegate, WKNavigationDelegate
             #if targetEnvironment(simulator)      // chỉ để chạy thử tự động khi build
             if CommandLine.arguments.contains("-panel"), presentedViewController == nil { present(AutoPanel(mini), animated: false) }
             if CommandLine.arguments.contains("-dung") { DispatchQueue.main.asyncAfter(deadline: .now() + 6) { self.run("document.getElementById('bRec').click()") } }
-            if CommandLine.arguments.contains("-log"), engine.recName == nil { _ = engine.startLog() }
+            if CommandLine.arguments.contains("-log"), engine.recName == nil { _ = engine.startLog(); status() }
             if CommandLine.arguments.contains("-bando") {
                 run("MapUpdate.update([{lat:14,lon:108}],null,true).then(function(r){return MapUpdate.get('0/0_0').then(function(b){return MapUpdate.get('1/204_117').then(function(c){nativeToast('Bản đồ: '+r.n+' mảnh, '+(b&&b.byteLength)+', '+(c&&c.byteLength));document.querySelector('nav [data-p=set]').click();setTimeout(function(){document.getElementById('mup').scrollIntoView()},300)})})}).catch(function(e){nativeToast('LỖI '+e.message)})")
             }
