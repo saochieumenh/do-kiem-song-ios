@@ -34,7 +34,7 @@ class SampleHandler: RPBroadcastSampleHandler {
         // Màn hình không đổi thì chỉ báo "như cũ" để app khỏi đọc chữ lại, đỡ nóng máy; cứ 10 lần gửi lại ảnh một lần
         let again = jpg == sent && same < 9, body = again ? Data() : jpg
         let c = NWConnection(host: "127.0.0.1", port: 47811, using: .tcp)
-        var done = false
+        var done = false, gui = false
         func finish(_ ok: Bool) {
             if done { return }
             done = true; busy = false; c.cancel()
@@ -49,12 +49,19 @@ class SampleHandler: RPBroadcastSampleHandler {
             switch s {
             case .ready:
                 var n = UInt32(body.count).bigEndian
-                c.send(content: Data(bytes: &n, count: 4) + body, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { finish($0 == nil) })
+                c.send(content: Data(bytes: &n, count: 4) + body, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { e in
+                    guard e == nil else { finish(false); return }
+                    gui = true
+                    // App trả lời "S" khi người dùng đã bấm Dừng, còn lại chỉ đóng kết nối
+                    c.receive(minimumIncompleteLength: 1, maximumLength: 1) { d, _, _, _ in finish(true); if d == Data("S".utf8) { self.tat() } }
+                })
             case .failed, .waiting: finish(false)
             default: break
             }
         }
         c.start(queue: queue)
-        queue.asyncAfter(deadline: .now() + 1.8) { finish(false) }
+        queue.asyncAfter(deadline: .now() + 1.8) { finish(gui) }
     }
+    /// Kết thúc không kèm lỗi thì iOS không hiện hộp báo lỗi. Swift không cho truyền nil trực tiếp.
+    private func tat() { perform(#selector(finishBroadcastWithError(_:)), with: nil) }
 }

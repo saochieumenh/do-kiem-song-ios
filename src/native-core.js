@@ -16,7 +16,7 @@ function readScreen(text) {
 function km(m) { return m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(2).replace('.', ',') + ' km'; }
 var canh = new Core.Bao(), dangGhi = false;
 function brief(json) {
-  var s = JSON.parse(json), a = Core.analyze(s, IX), m = a.main, k = a.m && a.m.cell, o = { title: 'Chưa đọc được cell', sub: 'Mở Field Test và bật đọc màn hình', note: '', color: Core.levelOf(m ? m.lvl : null).color };
+  var s = JSON.parse(json), a = Core.analyze(s, IX), m = a.main, k = a.m && a.m.cell, o = { title: 'Chưa đọc được cell', sub: 'Kéo cửa sổ này xuống dưới cùng', note: '', color: Core.levelOf(m ? m.lvl : null).color };
   if (s.recN != null) { if (!dangGhi) canh = new Core.Bao(); var kb = canh.mau(a, true); if (kb) o.noi = Core.LOI[kb]; } dangGhi = s.recN != null;
   if (a.pos) { o.lat = a.pos.lat; o.lon = a.pos.lon; }
   if (!m) return JSON.stringify(o);

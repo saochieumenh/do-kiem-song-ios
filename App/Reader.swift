@@ -8,6 +8,13 @@ final class Reader {
     private let net = DispatchQueue(label: "net"), ocr = DispatchQueue(label: "ocr", qos: .userInitiated)
     private var working = false       // chỉ dùng trên net
     private(set) var error = ""
+    private var dung = false          // chỉ dùng trên net: đã bấm Dừng, bảo phần đọc màn hình tắt
+
+    func nghi(_ on: Bool) { net.async { self.dung = on } }
+    /// Trả lời rồi đóng: gửi "S" thì phần đọc màn hình tự tắt.
+    private func xong(_ c: NWConnection) {
+        if dung { c.send(content: Data("S".utf8), completion: .contentProcessed { _ in c.cancel() }) } else { c.cancel() }
+    }
 
     func start() {
         if let l = listener { if case .ready = l.state { return }; l.cancel() }
@@ -21,11 +28,11 @@ final class Reader {
             c.receive(minimumIncompleteLength: 4, maximumLength: 4) { d, _, _, _ in
                 guard let d = d, d.count == 4 else { c.cancel(); return }
                 let n = d.reduce(0) { $0 << 8 | Int($1) }
-                if n == 0 { c.cancel(); DispatchQueue.main.async { Engine.shared.sameScreen() }; return }
+                if n == 0 { self.xong(c); if !self.dung { DispatchQueue.main.async { Engine.shared.sameScreen() } }; return }
                 guard n < 5_000_000 else { c.cancel(); return }
                 c.receive(minimumIncompleteLength: n, maximumLength: n) { d, _, _, _ in
-                    c.cancel()
-                    guard let d = d, d.count == n, !self.working else { return }
+                    self.xong(c)
+                    guard let d = d, d.count == n, !self.working, !self.dung else { return }
                     self.working = true
                     self.ocr.async { self.read(d); self.net.async { self.working = false } }
                 }
@@ -41,10 +48,7 @@ final class Reader {
         if jpg.starts(with: Data("TXT".utf8)) { text = String(decoding: jpg.dropFirst(3), as: UTF8.self) }
         #endif
         if text == nil { (text, error) = ocrRows(jpg) }
-        #if targetEnvironment(simulator)
-        let u = Engine.dir("logs").appendingPathComponent("debug.txt")
-        try? ((try? String(contentsOf: u, encoding: .utf8)) ?? "").appending("== \(jpg.count) byte, lỗi: \(error)\n\(text ?? "nil")\n").write(to: u, atomically: true, encoding: .utf8)
-        #endif
+        Engine.ghiThu("== \(jpg.count) byte, lỗi: \(error)\n\(text ?? "nil")")
         guard let t = text else { return }
         DispatchQueue.main.async { Engine.shared.fieldTest(t) }
     }

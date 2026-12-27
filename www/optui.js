@@ -71,7 +71,7 @@ function title(x) { return x.type === 'cross' ? 'Trạm ' + X.shortName(x.pairs[
 /* ---------- Trang danh sách ---------- */
 function render() {
   var o = $('opt'), l = JSON.parse(X.N.listLogs() || '[]').filter(function (f) { return f.size > 0; }), h = '';
-  if (!l.length) { o.innerHTML = '<p class="sub">Chưa có log nào. Vào Bản đồ, bấm Ghi log rồi đi đo một vòng, sau đó quay lại đây.</p>'; return; }
+  if (!l.length) { o.innerHTML = '<p class="sub">Chưa có log nào. Vào Bản đồ, bấm ' + (window.Native.auto ? 'Bắt đầu đo' : 'Ghi log') + ' rồi đi đo một vòng, sau đó quay lại đây.</p>'; return; }
   if (!pickd) { pickd = {}; pickd[l[0].name] = 1; }
   h = '<div class="box"><b>Chọn log để phân tích</b>' + l.slice(0, 30).map(function (f) { return '<label class="f"><span>' + E(f.name.replace(/\.jsonl$/, '')) + '<div class="sub">' + Math.max(1, Math.round(f.size / 1024)) + ' KB</div></span><input type="checkbox" data-l="' + E(f.name) + '"' + (pickd[f.name] ? ' checked' : '') + '></label>'; }).join('') + '<div class="btns"><button class="b p" id="ogo">' + (busy ? 'Đang phân tích' : 'Phân tích') + '</button></div><p class="sub" id="ost"></p></div>';
   if (res) {

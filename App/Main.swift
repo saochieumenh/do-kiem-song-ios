@@ -85,6 +85,7 @@ final class MainController: UIViewController, WKUIDelegate, WKNavigationDelegate
             ready = true; Updater.shared.moDuoc(); status()
             #if targetEnvironment(simulator)      // chỉ để chạy thử tự động khi build
             if CommandLine.arguments.contains("-panel"), presentedViewController == nil { present(AutoPanel(mini), animated: false) }
+            if CommandLine.arguments.contains("-dung") { DispatchQueue.main.asyncAfter(deadline: .now() + 6) { self.run("document.getElementById('bRec').click()") } }
             if CommandLine.arguments.contains("-log"), engine.recName == nil { _ = engine.startLog() }
             if CommandLine.arguments.contains("-bando") {
                 run("MapUpdate.update([{lat:14,lon:108}],null,true).then(function(r){return MapUpdate.get('0/0_0').then(function(b){return MapUpdate.get('1/204_117').then(function(c){nativeToast('Bản đồ: '+r.n+' mảnh, '+(b&&b.byteLength)+', '+(c&&c.byteLength));document.querySelector('nav [data-p=set]').click();setTimeout(function(){document.getElementById('mup').scrollIntoView()},300)})})}).catch(function(e){nativeToast('LỖI '+e.message)})")
@@ -113,11 +114,11 @@ final class MainController: UIViewController, WKUIDelegate, WKNavigationDelegate
         case "openPage": if let s = a.first as? String, s.hasPrefix(Updater.trang), let u = URL(string: s) { UIApplication.shared.open(u) }
         case "setCell": engine.setManual(a.first as? [String: Any])
         case "startAuto":
-            let v = AutoPanel(mini)
-            present(v, animated: true)
+            Reader.shared.nghi(false)
+            if presentedViewController == nil { present(AutoPanel(mini), animated: true) }
         case "fixStatus": if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
         case "startLog": return engine.startLog()
-        case "stopLog": engine.stopLog()
+        case "stopLog": engine.stopLog(); engine.quenHinh(); Reader.shared.nghi(true); mini.activate(false)      // một nút Dừng tắt hết
         case "listLogs":
             let l = ((try? fm.contentsOfDirectory(at: logs, includingPropertiesForKeys: [.fileSizeKey])) ?? []).filter { $0.pathExtension == "jsonl" }.sorted { $0.lastPathComponent > $1.lastPathComponent }
             return json(l.map { ["name": $0.lastPathComponent, "size": (try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0] as [String: Any] })

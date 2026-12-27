@@ -14,7 +14,7 @@ final class Engine: NSObject, CLLocationManagerDelegate {
     var onSample: ((String, [String: Any]) -> Void)?
     var onStatus: (() -> Void)?
     private(set) var recName: String?, recCount = 0, recSince = Date()
-    private(set) var lastRead: Date?, lastFrame: Date?, lastText = ""
+    private(set) var lastRead: Date?, lastFrame: Date?, awayText = ""        // awayText: chữ đọc được khi đang ở app khác
     var period = 2.0
     /// Người dùng bật âm báo trong Cài đặt
     var voiceOn = true
@@ -105,7 +105,7 @@ final class Engine: NSObject, CLLocationManagerDelegate {
 
     /// Chữ đọc được từ một ảnh màn hình (gọi trên main).
     func fieldTest(_ text: String) {
-        lastFrame = Date(); lastText = text
+        lastFrame = Date(); if UIApplication.shared.applicationState != .active { awayText = text }
         q.async {
             let r = self.js.objectForKeyedSubscript("readScreen").call(withArguments: [text])?.toString() ?? "null"
             guard let d = r.data(using: .utf8), let c = (try? JSONSerialization.jsonObject(with: d, options: .fragmentsAllowed)) as? [String: Any] else {
@@ -175,4 +175,13 @@ final class Engine: NSObject, CLLocationManagerDelegate {
         return n
     }
     func stopLog() { try? file?.close(); file = nil; recName = nil }
+    /// Đã tắt đọc màn hình: lần đo sau phải bật lại.
+    func quenHinh() { lastFrame = nil; awayText = "" }
+    /// Chỉ ghi khi chạy thử trên máy giả lập.
+    static func ghiThu(_ s: String) {
+        #if targetEnvironment(simulator)
+        let u = dir("logs").appendingPathComponent("debug.txt")
+        try? ((try? String(contentsOf: u, encoding: .utf8)) ?? "").appending(s + "\n").write(to: u, atomically: true, encoding: .utf8)
+        #endif
+    }
 }
