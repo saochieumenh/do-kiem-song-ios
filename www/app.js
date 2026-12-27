@@ -508,3 +508,8 @@ setTiles(); renderCard(); renderRec(); push();
 var upd = UpdateUI({ N: N, E: E, toast: toast, rec: function () { return !!S.rec; } });
 loadCels().then(function () { N.ready(); upd.auto(); renderHome(); may.dongBo(); setTimeout(mapAuto, 8000); if (S.rec) replayRec(); });
 })();
+/* Máy có WebView cũ không hỗ trợ khoảng cách trong flex thì dùng lề thay (app.css, .kogap) */
+(function () {
+  var d = document.createElement('div'); d.style.cssText = 'position:absolute;visibility:hidden;display:flex;flex-direction:column;row-gap:1px'; d.appendChild(document.createElement('i')); d.appendChild(document.createElement('i'));
+  document.body.appendChild(d); if (d.scrollHeight !== 1) document.body.classList.add('kogap'); d.remove();
+})();

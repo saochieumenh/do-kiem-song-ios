@@ -41,7 +41,7 @@ adb('shell', 'settings', 'put', 'secure', 'location_mode', '3', bo=True); adb('e
 w = noi(); doi("!!window.Native&&!document.querySelector('#p-home.on .khong')&&((document.querySelector('#hql')||{children:[]}).children.length>0)", 'mở app', 60); time.sleep(3); chup('1-mo-app')
 x = adb('shell', 'dumpsys', 'window', 'windows'); m = re.search(r'type=statusBars[^\n]*frame=\[0,0\]\[\d+,(\d+)\]', x + adb('shell', 'dumpsys', 'window')); sb = int(m.group(1)) if m else 0
 H = int(re.search(r'(\d+)x(\d+)', adb('shell', 'wm', 'size')).group(2)); tren = [sb if js('innerHeight*devicePixelRatio') < H - 5 else 0]; print('thanh trạng thái', sb, 'lệch', tren, 'cao', H, js('innerHeight*devicePixelRatio'))
-print('phiên bản', js('Native.version()'), js('navigator.userAgent')); assert not js("document.querySelector('#warn').hidden===false"), js("document.querySelector('#warn').innerText")
+print('phiên bản', js('Native.version()'), js('navigator.userAgent')); print('đáy trang và thanh dưới', js("[document.querySelector('.page.on').getBoundingClientRect().bottom,document.querySelector('nav').getBoundingClientRect().top,document.body.className]+''")); assert js("document.querySelector('.page.on').getBoundingClientRect().bottom<=document.querySelector('nav').getBoundingClientRect().top+1"); assert not js("document.querySelector('#warn').hidden===false"), js("document.querySelector('#warn').innerText")
 for i in range(3): adb('emu', 'geo', 'fix', '108.0071', '14.0062'); time.sleep(1)
 print('mẫu đo', js("document.querySelector('#hsig').innerText")); js('window.KIEM_DUNG=1'); js(open('test/kiem.js', encoding='utf-8').read().rstrip().rstrip(';'), False)
 h = time.time() + 90
@@ -49,7 +49,7 @@ while time.time() < h and not re.search('DỪNG|HỎNG', str(js('window.KIEM')))
 print('\n'.join(js('window.KIEM') or [])); chup('2-phieu'); assert 'DỪNG' in str(js('window.KIEM'))
 # Chụp bằng máy ảnh thật của giả lập
 a = js("document.querySelectorAll('#ql .al img').length"); cham('#ql .ac'); time.sleep(4); chup('3-may-anh')
-nut('Shutter', 'Shutter button', 'Take photo', '.*shutter_button', 'Capture photo'); time.sleep(4); chup('4-da-chup'); nut('Done', 'OK', '.*done_button', '.*btn_done', 'Accept'); time.sleep(3); chup('5-ve-phieu')
+nut('Shutter', 'Shutter button', 'Take photo', '.*shutter_button', 'Capture photo'); time.sleep(4); chup('4-da-chup'); nut('Done', 'OK', '.*done_button', '.*btn_done', 'Accept') or (print('máy ảnh giả lập không trả nút Xong, chụp lại'), nut('Shutter', '.*shutter_button'), time.sleep(8), nut('Done', 'OK', '.*done_button', '.*btn_done')); time.sleep(3); chup('5-ve-phieu')
 b = doi(f"document.querySelectorAll('#ql .al img').length>{a}&&document.querySelectorAll('#ql .al img').length", 'ảnh chụp vào phiếu', 25); print('ảnh từ máy ảnh', a, '->', b, js("[...document.querySelectorAll('#ql .al img')].map(i=>i.naturalWidth+'x'+i.naturalHeight).join(', ')"))
 js('window.KIEM_GUI().catch(e=>KIEM.push("HỎNG "+e.message))'); k = js('window.KIEM'); print('\n'.join(k[-3:])); assert 'KIỂM TRA ĐẠT' in str(k) and 'LỖI' not in str(k); chup('6-da-gui')
 # Ghi log khi tắt màn hình, rồi mở lại

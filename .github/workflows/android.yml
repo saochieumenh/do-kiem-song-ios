@@ -19,4 +19,4 @@ jobs:
           timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'; sleep 15; adb shell settings put global window_animation_scale 0
           python3 -u test/android/chay.py 2>&1 | tee kq/ket-qua.txt; exit ${PIPESTATUS[0]}
       - if: always()
-        run: tar czf android-${{ matrix.api }}.tgz kq && gh release upload kiem-tra android-${{ matrix.api }}.tgz --clobber
+        run: adb logcat -d > kq/logcat-cuoi.txt; tar czf android-${{ matrix.api }}.tgz kq && gh release upload kiem-tra android-${{ matrix.api }}.tgz --clobber
