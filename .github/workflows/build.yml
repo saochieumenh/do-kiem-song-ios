@@ -4,20 +4,20 @@ permissions: { contents: write }
 env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
 jobs:
   thu:
-    runs-on: macos-latest
-    timeout-minutes: 25
+    runs-on: macos-26-intel      # máy arm64 hay quá tải
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen && xcodegen generate && xcodebuild -version
-      - run: set -o pipefail; xcodebuild -project DoKiemSong.xcodeproj -scheme DoKiemSong -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath out CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build | grep -E 'error|warning:|\*\*'
+      - run: set -o pipefail; xcodebuild -project DoKiemSong.xcodeproj -scheme DoKiemSong -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath out CODE_SIGNING_ALLOWED=NO ARCHS=$(uname -m) build | grep -E 'error|warning:|\*\*'
       - run: ./test/gia_lap.sh
       - if: always()
         run: |
           gh release view kiem-tra >/dev/null 2>&1 || gh release create kiem-tra --prerelease --title "Kết quả chạy thử" --notes "Ảnh và log từ iPhone giả lập, dùng cellfile giả."
           tar czf kq.tgz kq && gh release upload kiem-tra kq.tgz --clobber
   ipa:
-    runs-on: macos-latest
-    timeout-minutes: 25
+    runs-on: macos-26-intel      # máy arm64 hay quá tải
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen && xcodegen generate
