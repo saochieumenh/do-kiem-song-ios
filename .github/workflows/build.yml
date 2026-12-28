@@ -4,7 +4,8 @@ permissions: { contents: write }
 env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
 jobs:
   thu:
-    runs-on: macos-26-intel      # máy arm64 hay quá tải
+    strategy: { fail-fast: false, matrix: { may: [macos-26, macos-26-intel] } }      # GitHub hay thiếu máy, loại nào rảnh trước thì có kết quả trước
+    runs-on: ${{ matrix.may }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -16,7 +17,8 @@ jobs:
           gh release view kiem-tra >/dev/null 2>&1 || gh release create kiem-tra --prerelease --title "Kết quả chạy thử" --notes "Ảnh và log từ iPhone giả lập, dùng cellfile giả."
           tar czf kq.tgz kq && gh release upload kiem-tra kq.tgz --clobber
   ipa:
-    runs-on: macos-26-intel      # máy arm64 hay quá tải
+    strategy: { fail-fast: false, matrix: { may: [macos-26, macos-26-intel] } }      # GitHub hay thiếu máy, loại nào rảnh trước thì có kết quả trước
+    runs-on: ${{ matrix.may }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

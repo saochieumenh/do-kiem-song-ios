@@ -8,7 +8,7 @@ swiftc -O App/Ocr.swift test/ocr/main.swift -o out/ocr
 for i in 1 2; do out/ocr test/man-hinh-$i.jpg > kq/chu-$i.txt; cat kq/chu-$i.txt; done
 gui() {   # gửi ảnh, nếu máy giả lập không đọc được ảnh thì gửi chữ đã đọc ở trên
   python3 test/gui_anh.py test/man-hinh-$1.jpg || true; sleep 5
-  if ! grep -q "Cell" "$DATA/Documents/logs/debug.txt" || [ "$TEXT" = 1 ]; then TEXT=1; echo "KQ: gửi chữ $1"; python3 test/gui_anh.py kq/chu-$1.txt || true; fi
+  if ! grep -q "Cell" "$DATA/Documents/logs/debug.txt" || [ "$TEXT" = 1 ]; then TEXT=1; echo "KQ: gửi chữ $1"; python3 test/gui_anh.py kq/chu-$1.txt || true; sleep 4; fi
 }
 DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];l=[(k,x['udid']) for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')];print(sorted(l)[-1][1])")
 xcrun simctl bootstatus "$DEV" -b
