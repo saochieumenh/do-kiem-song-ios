@@ -37,10 +37,20 @@ xcrun simctl launch "$DEV" $ID -panel; sleep 6; xcrun simctl io "$DEV" screensho
 grep -q "báo mở Field Test" "$DATA/Documents/logs/debug.txt"; echo "KQ: có hình thì báo mở Field Test"
 xcrun simctl launch "$DEV" com.apple.Preferences; sleep 4; gui 1; sleep 3      # giống đang ở Field Test
 xcrun simctl launch "$DEV" $ID; sleep 4; xcrun simctl io "$DEV" screenshot kq/4e-tro-lai.png
-# Bấm Dừng thì phần đọc màn hình nhận được lệnh tắt
-xcrun simctl terminate "$DEV" $ID
-xcrun simctl launch "$DEV" $ID -log -dung; sleep 4; python3 test/gui_anh.py nhu-cu | tee kq/tra-loi.txt; sleep 7; python3 test/gui_anh.py nhu-cu | tee -a kq/tra-loi.txt
-test "$(grep -c "b'S'" kq/tra-loi.txt)" = 1; tail -1 kq/tra-loi.txt | grep "b'S'"; xcrun simctl io "$DEV" screenshot kq/4f-dung.png
+# Phát màn hình một lần, đo nhiều lượt: tạm dừng trên cửa sổ nổi, Dừng vẫn giữ đọc màn hình, chỉ nút tắt mới gửi lệnh "S"
+xcrun simctl terminate "$DEV" $ID; rm -f "$DATA"/Documents/logs/*.jsonl
+dem() { cat "$DATA"/Documents/logs/*.jsonl | wc -l | tr -d ' '; }
+so() { ls "$DATA"/Documents/logs/*.jsonl | wc -l | tr -d ' '; }
+lenh() { python3 test/gui_anh.py "JS:$1"; sleep 3; }
+ghi() { lenh "prompt('dks',JSON.stringify(['thuGhi',$1]))"; }
+xcrun simctl launch "$DEV" $ID -log; sleep 8; python3 test/gui_anh.py nhip; gui 1; test "$(dem)" -ge 1
+ghi false; a=$(dem); gui 2; python3 test/gui_anh.py nhu-cu; sleep 3; test "$(dem)" = "$a"; xcrun simctl io "$DEV" screenshot kq/4f-tam-dung.png
+ghi true; gui 1; test "$(dem)" -gt "$a"; test "$(so)" = 1; echo "KQ: tạm dừng không ghi, ghi tiếp vào cùng log"
+lenh "document.querySelector('nav [data-p=map]').click();document.getElementById('bRec').click()"; python3 test/gui_anh.py nhip | tee kq/tra-loi.txt; grep -q "b''" kq/tra-loi.txt
+xcrun simctl io "$DEV" screenshot kq/4g-dung.png
+lenh "document.getElementById('bRec').click()"; gui 2; test "$(so)" = 2; xcrun simctl io "$DEV" screenshot kq/4h-luot-2.png; echo "KQ: lượt hai ghi luôn, không phải bật lại"
+lenh "document.getElementById('bRec').click()"; lenh "document.getElementById('bAuto').click()"; python3 test/gui_anh.py nhip | tee kq/tra-loi.txt; grep -q "b'S'" kq/tra-loi.txt; echo "KQ: tắt đọc màn hình"
+xcrun simctl io "$DEV" screenshot kq/4i-tat.png
 rm -f "$DATA"/Documents/logs/*.jsonl
 python3 - <<'P'
 import glob, json

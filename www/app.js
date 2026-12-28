@@ -193,6 +193,7 @@ window.onStatus = function (s) {
   w.hidden = !t; w.innerHTML = t ? E(t) + '<button>' + b + '</button>' : '';
   if (t) w.querySelector('button').onclick = function () { N.fixStatus(); };
   S.sims = s.sims || []; if ($('p-set').classList.contains('on')) renderSet();
+  S.live = !!s.live; S.tam = !!s.tam;
   if (!!s.rec !== !!S.rec) S.rec = s.rec ? { name: s.rec, n: s.recN || 0, t: s.recT || Date.now(), drawn: 0 } : null;
   if (!daMo) { daMo = true; if (S.rec) page('map'); }       // mở lại app khi đang ghi: vào thẳng bản đồ
   renderRec(); var hw = $('hwarn'); hw.hidden = !t; hw.innerHTML = w.innerHTML; if (t) hw.querySelector('button').onclick = function () { N.fixStatus(); };
@@ -267,23 +268,25 @@ function search() {
 /* ================= Ghi log ================= */
 function renderRec() {
   var b = $('bRec'); b.classList.toggle('on', !!S.rec || !!S.viewLog);
-  var t = N.auto ? 'Bắt đầu đo' : 'Ghi log'; if (N.auto) $('bAuto').hidden = !S.rec;
+  var t = N.auto ? 'Bắt đầu đo' : 'Ghi log'; if (N.auto) { var ba = $('bAuto'); ba.hidden = !S.rec === !S.live && !S.tam; ba.textContent = S.tam && S.live ? 'Ghi tiếp' : S.rec ? 'Bật lại đọc màn hình' : 'Tắt đọc màn hình'; }
   if (S.viewLog) t = 'Đóng log đang xem';
-  else if (S.rec) { var s = Math.max(0, Math.floor((Date.now() - S.rec.t) / 1000)); t = 'Dừng · ' + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2) + ' · ' + S.rec.n + ' điểm'; }
+  else if (S.rec) { var s = Math.max(0, Math.floor((Date.now() - S.rec.t) / 1000)); t = S.tam ? 'Dừng · đang tạm nghỉ · ' + S.rec.n + ' điểm' : 'Dừng · ' + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2) + ' · ' + S.rec.n + ' điểm'; }
   b.querySelector('span').textContent = t; renderHome();
 }
 function dongLog() { S.viewLog = null; trail.clear(); closeSheet(); renderRec(); if (S.rec) { S.rec.drawn = 0; replayRec(); } }
 function stopRec() { N.stopLog(); S.rec = null; renderRec(); }
+/* iPhone: đọc màn hình còn bật từ lượt trước thì ghi luôn, chưa bật thì app hiện bảng bắt đầu */
+function moDo() { if (N.startAuto() === true) toast('Đang ghi. Vuốt ngang thanh dưới cùng để về Field Test.'); }
 function startRec() {
   trail.clear(); var n = N.startLog(); if (!n) { toast('Chưa ghi được log. Kiểm tra quyền Vị trí.'); return null; }
-  S.rec = { name: n, n: 0, t: Date.now(), drawn: 0 }; if (N.auto) N.startAuto(); else toast('Đang ghi. ' + (N.manual ? 'Hãy giữ màn hình sáng trong lúc ghi.' : 'Có thể tắt màn hình, app vẫn đo.')); renderRec(); return n;
+  S.rec = { name: n, n: 0, t: Date.now(), drawn: 0 }; if (N.auto) moDo(); else toast('Đang ghi. ' + (N.manual ? 'Hãy giữ màn hình sáng trong lúc ghi.' : 'Có thể tắt màn hình, app vẫn đo.')); renderRec(); return n;
 }
 $('bRec').onclick = function () {
   if (S.viewLog) { dongLog(); return; }
   if (S.rec && Date.now() - S.rec.t < 1500) return;      // chạm hai lần liền: dịch vụ ghi chưa kịp chạy
   if (!S.rec) { startRec(); return; }
   var r = S.rec; stopRec(); if (pa.dangDo()) return;
-  var e = sheet('<div class="sh"><div><b>Đã lưu log đo</b><div class="sub">' + E(r.n + ' điểm. Xem lại ở mục Nhật ký.' + (N.auto ? ' Đọc màn hình và cửa sổ nổi cũng đã tắt.' : '')) + '</div></div><button class="x">Đóng</button></div>' + (r.n ? '<div class="btns"><button class="b p" id="rbc">Báo cáo một trang</button><button class="b" id="rpt">Tìm chỗ cần xử lý</button></div>' : ''));
+  var e = sheet('<div class="sh"><div><b>Đã lưu log đo</b><div class="sub">' + E(r.n + ' điểm. Xem lại ở mục Nhật ký.' + (N.auto ? ' Đọc màn hình vẫn bật cho lượt sau, tự tắt sau 15 phút.' : '')) + '</div></div><button class="x">Đóng</button></div>' + (r.n ? '<div class="btns"><button class="b p" id="rbc">Báo cáo một trang</button><button class="b" id="rpt">Tìm chỗ cần xử lý</button></div>' : ''));
   if (r.n) { $('rbc').onclick = function () { closeSheet(); trangLog(r.name); }; $('rpt').onclick = function () { closeSheet(); XO.muc('opt'); page('opt'); opt.chon(r.name); }; }
 };
 /* Đọc log theo từng đợt ngắn để giao diện không bị đứng. from: bỏ qua số dòng đã đọc lần trước. */
@@ -401,7 +404,7 @@ function loadCels() {
 }
 
 /* ================= Nhập cell bằng tay (iPhone) ================= */
-if (N.auto) { $('bAuto').onclick = function () { N.startAuto(); }; document.body.classList.add('auto'); $('p-sig').appendChild($('bCell')); $('bRec').querySelector('span').textContent = 'Bắt đầu đo'; }      // iPhone: bản đồ chỉ có một nút bắt đầu, nhập tay nằm ở Thông số
+if (N.auto) { $('bAuto').onclick = function () { if (S.rec) moDo(); else { N.endAuto(); toast('Đã tắt đọc màn hình'); } }; document.body.classList.add('auto'); $('p-sig').appendChild($('bCell')); $('bRec').querySelector('span').textContent = 'Bắt đầu đo'; }      // iPhone: bản đồ chỉ có một nút bắt đầu, nhập tay nằm ở Thông số
 if (N.manual) {
   $('bCell').hidden = false;
   $('bCell').onclick = function () {

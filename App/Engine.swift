@@ -15,6 +15,16 @@ final class Engine: NSObject, CLLocationManagerDelegate {
     var onStatus: (() -> Void)?
     private(set) var recName: String?, recCount = 0, recSince = Date()
     private(set) var lastRead: Date?, lastFrame: Date?, awayText = ""        // awayText: chữ đọc được khi đang ở app khác
+    /// Tạm dừng: giữ file đang ghi nhưng không thêm điểm, để ghi tiếp vào cùng một log.
+    private(set) var tam = false
+    private var lastAlive: Date?, ranh = Date()
+    /// Phần đọc màn hình còn chạy. Bật một lần dùng cho nhiều lượt đo.
+    private(set) var live = false
+    /// Gọi trên main khi đọc màn hình bật mà không ghi quá 15 phút
+    var onHetGio: (() -> Void)?
+    #if targetEnvironment(simulator)
+    var onLenh: ((String) -> Void)?      // bài thử tự động sai giao diện bấm nút
+    #endif
     var period = 2.0
     /// Người dùng bật âm báo trong Cài đặt
     var voiceOn = true
@@ -123,6 +133,8 @@ final class Engine: NSObject, CLLocationManagerDelegate {
 
     private func tick() {
         rest()
+        if live, -(lastAlive ?? .distantPast).timeIntervalSinceNow > 14 { live = false; onStatus?() }
+        if file != nil, !tam { ranh = Date() } else if live, -ranh.timeIntervalSinceNow > 900 { onHetGio?() }
         var s: [String: Any] = ["t": Int(Date().timeIntervalSince1970 * 1000), "sig": [Any]()]
         // Đứng yên thì iOS có thể ngừng báo vị trí mới, nên giữ vị trí cũ lâu hơn khi máy không di chuyển
         if let l = loc, l.horizontalAccuracy >= 0, -l.timestamp.timeIntervalSinceNow < (l.speed < 1 ? 600 : 30) {
@@ -138,12 +150,13 @@ final class Engine: NSObject, CLLocationManagerDelegate {
         s["net"] = ["op": "45202", "opName": "VinaPhone", "disp": "", "type": use ? (cell!["r"] ?? "") : ""]
         if use { s[manual ? "manual" : "ft"] = Int(cellAt.timeIntervalSince1970 * 1000) }
         guard let d = try? JSONSerialization.data(withJSONObject: s) else { return }
-        if let f = file, use, fresh {
+        if let f = file, !tam, use, fresh {
             do { try f.write(contentsOf: d + Data([10])); recCount += 1; loggedAt = cellAt } catch {
                 stopLog(); onStatus?(); onError?("Đã dừng ghi log vì không ghi được file. Hãy kiểm tra bộ nhớ máy.")
             }
         }
         if recName != nil { s["recN"] = recCount }
+        if tam { s["tam"] = true }; if live { s["live"] = true }
         let json = String(decoding: (try? JSONSerialization.data(withJSONObject: s)) ?? d, as: UTF8.self)
         q.async {
             let r = self.js.objectForKeyedSubscript("brief").call(withArguments: [json])?.toString() ?? "{}"
@@ -171,12 +184,20 @@ final class Engine: NSObject, CLLocationManagerDelegate {
         let n = "do_" + f.string(from: Date()) + ".jsonl", u = Engine.dir("logs").appendingPathComponent(n)
         guard FileManager.default.createFile(atPath: u.path, contents: nil, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]),
               let h = try? FileHandle(forWritingTo: u) else { return "" }
-        file = h; recName = n; recCount = 0; recSince = Date(); loggedAt = .distantPast
+        file = h; tam = false; recName = n; recCount = 0; recSince = Date(); loggedAt = .distantPast
         return n
     }
-    func stopLog() { try? file?.close(); file = nil; recName = nil }
+    func stopLog() { try? file?.close(); file = nil; recName = nil; tam = false; ranh = Date() }
     /// Đã tắt đọc màn hình: lần đo sau phải bật lại.
-    func quenHinh() { lastFrame = nil; awayText = "" }
+    func quenHinh() { lastFrame = nil; lastAlive = nil; awayText = ""; live = false }
+    /// Phần đọc màn hình vừa liên lạc (gọi trên main).
+    func conChay() { lastAlive = Date(); if !live { live = true; ranh = Date(); onStatus?() } }
+    /// Nút tạm dừng và chạy trên cửa sổ nổi. Chưa có log thì chạy là mở log mới.
+    func ghi(_ on: Bool) {
+        if on == (file != nil && !tam) { return }
+        if on { if file == nil { if startLog().isEmpty { return } } else { tam = false; loggedAt = Date() } } else { tam = true }
+        onStatus?(); tick(); say(on ? "Đang ghi" : "Tạm dừng ghi")
+    }
     /// Chỉ ghi khi chạy thử trên máy giả lập.
     static func ghiThu(_ s: String) {
         #if targetEnvironment(simulator)

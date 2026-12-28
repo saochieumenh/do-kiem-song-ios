@@ -9,7 +9,9 @@ final class MiniMap: NSObject, AVPictureInPictureControllerDelegate, AVPictureIn
     private let size = CGSize(width: 720, height: 540)
     private let map = OfflineMap()
     private var info: [String: Any] = [:]
-    var onChange: (() -> Void)?
+    /// Người dùng bấm chạy hoặc tạm dừng trên cửa sổ nổi
+    var onGhi: ((Bool) -> Void)?
+    var dangGhi: () -> Bool = { false }
 
     func setup() {
         map.onReady = { [weak self] in self?.redraw() }
@@ -31,7 +33,7 @@ final class MiniMap: NSObject, AVPictureInPictureControllerDelegate, AVPictureIn
 
     /// Chỉ vẽ khi có người xem: cửa sổ nổi đang bật hoặc bảng Đo tự động đang mở.
     func update(_ b: [String: Any]) { info = b; redraw() }
-    private func redraw() { if view.window != nil || pip?.isPictureInPictureActive == true { render() } }
+    private func redraw() { if view.window != nil && !view.isHidden || pip?.isPictureInPictureActive == true { render() } }
 
     private func render() {
         var pb: CVPixelBuffer?
@@ -110,7 +112,7 @@ final class MiniMap: NSObject, AVPictureInPictureControllerDelegate, AVPictureIn
         text(info["title"] as? String ?? "", CGPoint(x: 182, y: 12), .systemFont(ofSize: 36, weight: .bold), .black, width: size.width - 196)
         text(info["sub"] as? String ?? "", CGPoint(x: 182, y: 56), .systemFont(ofSize: 27), .darkGray, width: size.width - 196)
         // Chấm nhấp nháy: báo app còn chạy, và làm màn hình luôn thay đổi để iOS tiếp tục gửi hình
-        beat.toggle(); if beat { UIColor(red: 0.83, green: 0.13, blue: 0.16, alpha: 1).setFill(); UIBezierPath(ovalIn: CGRect(x: size.width - 26, y: 100, width: 16, height: 16)).fill() }
+        beat.toggle(); if beat { (dangGhi() ? UIColor(red: 0.83, green: 0.13, blue: 0.16, alpha: 1) : UIColor(white: 0.6, alpha: 1)).setFill(); UIBezierPath(ovalIn: CGRect(x: size.width - 26, y: 100, width: 16, height: 16)).fill() }
         text(info["note"] as? String ?? "", CGPoint(x: 182, y: 90), .systemFont(ofSize: 25), UIColor(red: 0.54, green: 0.24, blue: 0, alpha: 1), width: size.width - 216)
     }
     /// Địa danh, thành phố trước rồi tới xã, thôn; tên nào đè lên tên đã ghi thì bỏ.
@@ -132,12 +134,12 @@ final class MiniMap: NSObject, AVPictureInPictureControllerDelegate, AVPictureIn
         UIColor.white.setFill(); UIBezierPath(arcCenter: p, radius: r + 4, startAngle: 0, endAngle: 7, clockwise: true).fill()
         k.setFill(); UIBezierPath(arcCenter: p, radius: r, startAngle: 0, endAngle: 7, clockwise: true).fill()
     }
-    func pictureInPictureController(_ p: AVPictureInPictureController, setPlaying playing: Bool) { }
+    func pictureInPictureController(_ p: AVPictureInPictureController, setPlaying playing: Bool) { onGhi?(playing); p.invalidatePlaybackState() }
     func pictureInPictureControllerTimeRangeForPlayback(_ p: AVPictureInPictureController) -> CMTimeRange { CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity) }
-    func pictureInPictureControllerIsPlaybackPaused(_ p: AVPictureInPictureController) -> Bool { false }
+    func pictureInPictureControllerIsPlaybackPaused(_ p: AVPictureInPictureController) -> Bool { !dangGhi() }
     func pictureInPictureController(_ p: AVPictureInPictureController, didTransitionToRenderSize s: CMVideoDimensions) { }
     func pictureInPictureController(_ p: AVPictureInPictureController, skipByInterval i: CMTime, completion: @escaping () -> Void) { completion() }
-    func pictureInPictureControllerDidStartPictureInPicture(_ p: AVPictureInPictureController) { onChange?() }
-    func pictureInPictureControllerDidStopPictureInPicture(_ p: AVPictureInPictureController) { onChange?() }
+    func pictureInPictureControllerDidStartPictureInPicture(_ p: AVPictureInPictureController) { }
+    func pictureInPictureControllerDidStopPictureInPicture(_ p: AVPictureInPictureController) { }
     func pictureInPictureController(_ p: AVPictureInPictureController, restoreUserInterfaceForPictureInPictureStopWithCompletionHandler done: @escaping (Bool) -> Void) { done(true) }
 }

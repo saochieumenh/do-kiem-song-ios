@@ -36,14 +36,16 @@ final class MainController: UIViewController, WKUIDelegate, WKNavigationDelegate
         web.customUserAgent = "DoKiemSong/2.0 (iOS field test app)"
         web.uiDelegate = self; web.navigationDelegate = self
         view.addSubview(web)
-        mini.setup()
+        mini.setup(); mini.dangGhi = { Engine.shared.recName != nil && !Engine.shared.tam }; mini.onGhi = { Engine.shared.ghi($0) }
+        datNen()
+        engine.onHetGio = { [weak self] in self?.tatDoc(); Engine.shared.say("Đã tắt đọc màn hình") }
         engine.onSample = { [weak self] json, brief in
             guard let self = self else { return }
             self.mini.update(brief)
             if UIApplication.shared.applicationState == .active { self.run("onSample(\(json))") }
         }
         engine.onError = { [weak self] s in self?.toast(s) }
-        engine.onStatus = { [weak self] in self?.status() }
+        engine.onStatus = { [weak self] in guard let s = self else { return }; s.mini.pip?.invalidatePlaybackState(); s.mini.view.isHidden = !Engine.shared.live && s.mini.view.superview == s.view; s.status() }
         engine.start()
         Reader.shared.start()
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -62,11 +64,19 @@ final class MainController: UIViewController, WKUIDelegate, WKNavigationDelegate
     }
     private var lan = 0, daThu = false
 
+    /// Để bản đồ nhỏ nằm sau giao diện: iOS chỉ mở được cửa sổ nổi khi phần hình này còn trong màn hình.
+    private func datNen() {
+        let v = mini.view; v.translatesAutoresizingMaskIntoConstraints = true
+        v.frame = CGRect(x: 0, y: 80, width: view.bounds.width, height: view.bounds.width * 0.75); view.insertSubview(v, at: 0)
+        v.isHidden = !engine.live; mini.layout()
+    }
+    private func tatDoc() { engine.quenHinh(); Reader.shared.nghi(true); mini.activate(false); mini.view.isHidden = mini.view.superview == view; status() }
+
     private func run(_ s: String) { if ready { web.evaluateJavaScript(s) } }
     private func json(_ v: Any) -> String { (try? JSONSerialization.data(withJSONObject: v, options: .fragmentsAllowed)).flatMap { String(data: $0, encoding: .utf8) } ?? "null" }
     private func toast(_ s: String) { run("nativeToast(\(json(s)))") }
     private func status() {
-        var s: [String: Any] = ["fine": !engine.denied, "locOn": true, "sims": [Any]()]
+        var s: [String: Any] = ["fine": !engine.denied, "locOn": true, "sims": [Any](), "live": engine.live, "tam": engine.tam]
         if let r = engine.recName { s["rec"] = r; s["recN"] = engine.recCount; s["recT"] = Int(engine.recSince.timeIntervalSince1970 * 1000) }
         run("onStatus(\(json(s)))")
     }
@@ -85,7 +95,7 @@ final class MainController: UIViewController, WKUIDelegate, WKNavigationDelegate
             ready = true; Updater.shared.moDuoc(); status()
             #if targetEnvironment(simulator)      // chỉ để chạy thử tự động khi build
             if CommandLine.arguments.contains("-panel"), presentedViewController == nil { present(AutoPanel(mini), animated: false) }
-            if CommandLine.arguments.contains("-dung") { DispatchQueue.main.asyncAfter(deadline: .now() + 6) { self.run("document.getElementById('bRec').click()") } }
+            engine.onLenh = { [weak self] in self?.run($0) }
             if CommandLine.arguments.contains("-log"), engine.recName == nil { _ = engine.startLog(); status() }
             if CommandLine.arguments.contains("-bando") {
                 run("MapUpdate.update([{lat:14,lon:108}],null,true).then(function(r){return MapUpdate.get('0/0_0').then(function(b){return MapUpdate.get('1/204_117').then(function(c){nativeToast('Bản đồ: '+r.n+' mảnh, '+(b&&b.byteLength)+', '+(c&&c.byteLength));document.querySelector('nav [data-p=set]').click();setTimeout(function(){document.getElementById('mup').scrollIntoView()},300)})})}).catch(function(e){nativeToast('LỖI '+e.message)})")
@@ -115,10 +125,18 @@ final class MainController: UIViewController, WKUIDelegate, WKNavigationDelegate
         case "setCell": engine.setManual(a.first as? [String: Any])
         case "startAuto":
             Reader.shared.nghi(false)
-            if presentedViewController == nil { present(AutoPanel(mini), animated: true) }
+            if engine.live {      // đang đọc màn hình sẵn: chỉ cần ghi tiếp, không hiện bảng
+                engine.ghi(true); mini.activate(true); mini.pip?.startPictureInPicture(); return true
+            }
+            if presentedViewController == nil { let v = AutoPanel(mini); v.onDong = { [weak self] in self?.datNen() }; present(v, animated: true) }
+            return false
         case "fixStatus": if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
         case "startLog": return engine.startLog()
-        case "stopLog": engine.stopLog(); engine.quenHinh(); Reader.shared.nghi(true); mini.activate(false)      // một nút Dừng tắt hết
+        case "stopLog": engine.stopLog(); mini.pip?.invalidatePlaybackState()      // đọc màn hình vẫn bật cho lượt sau
+        case "endAuto": tatDoc()
+        #if targetEnvironment(simulator)
+        case "thuGhi": engine.ghi(a.first as? Bool ?? false)
+        #endif
         case "listLogs":
             let l = ((try? fm.contentsOfDirectory(at: logs, includingPropertiesForKeys: [.fileSizeKey])) ?? []).filter { $0.pathExtension == "jsonl" }.sorted { $0.lastPathComponent > $1.lastPathComponent }
             return json(l.map { ["name": $0.lastPathComponent, "size": (try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0] as [String: Any] })

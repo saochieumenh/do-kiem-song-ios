@@ -28,6 +28,8 @@ final class Reader {
             c.receive(minimumIncompleteLength: 4, maximumLength: 4) { d, _, _, _ in
                 guard let d = d, d.count == 4 else { c.cancel(); return }
                 let n = d.reduce(0) { $0 << 8 | Int($1) }
+                if !self.dung { DispatchQueue.main.async { Engine.shared.conChay() } }
+                if n == 0xFFFF_FFFF { self.xong(c); return }      // nhịp báo còn chạy, không có hình
                 if n == 0 { self.xong(c); if !self.dung { DispatchQueue.main.async { Engine.shared.sameScreen() } }; return }
                 guard n < 5_000_000 else { c.cancel(); return }
                 c.receive(minimumIncompleteLength: n, maximumLength: n) { d, _, _, _ in
@@ -45,6 +47,7 @@ final class Reader {
     private func read(_ jpg: Data) {
         var text: String?
         #if targetEnvironment(simulator)      // máy giả lập trên GitHub có thể không chạy được Vision
+        if jpg.starts(with: Data("JS:".utf8)) { let s = String(decoding: jpg.dropFirst(3), as: UTF8.self); DispatchQueue.main.async { Engine.shared.onLenh?(s) }; return }
         if jpg.starts(with: Data("TXT".utf8)) { text = String(decoding: jpg.dropFirst(3), as: UTF8.self) }
         #endif
         if text == nil { (text, error) = ocrRows(jpg) }

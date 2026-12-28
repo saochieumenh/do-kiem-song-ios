@@ -7,6 +7,7 @@ final class AutoPanel: UIViewController {
     static let ma = "*3001#12345#*"
 
     let mini: MiniMap
+    var onDong: (() -> Void)?
     private let state = UILabel(), pick = RPSystemBroadcastPickerView(frame: CGRect(x: 0, y: 0, width: 60, height: 60)), chinh = UIStackView()
     private var timer: Timer?, mo = false
     private var cho: Date?          // đang chờ hình đầu tiên từ phần đọc màn hình
@@ -32,7 +33,7 @@ final class AutoPanel: UIViewController {
         if let u = Bundle.main.builtInPlugInsURL, let e = try? FileManager.default.contentsOfDirectory(at: u, includingPropertiesForKeys: nil) { pick.preferredExtension = e.compactMap { Bundle(url: $0)?.bundleIdentifier }.first }
         pick.isHidden = true
         let body = UIFont.systemFont(ofSize: 16)
-        for v in [label("1. Bấm Bắt đầu phát sóng trên bảng của iOS, rồi bấm ra ngoài bảng để đóng.\n2. Mở Field Test.", body), state,
+        for v in [label("1. Bấm Bắt đầu phát sóng trên bảng của iOS, rồi bấm ra ngoài bảng để đóng.\n2. Mở Field Test.\nChỉ làm một lần đầu buổi. Các lượt sau chỉ cần bấm Bắt đầu đo, hoặc bấm nút chạy trên cửa sổ nổi.", body), state,
                   button("Bắt đầu lại") { [weak self] in self?.batDau() }] as [UIView] { chinh.addArrangedSubview(v) }
         chinh.axis = .vertical; chinh.spacing = 11
         let s = UIStackView(arrangedSubviews: [
@@ -48,6 +49,7 @@ final class AutoPanel: UIViewController {
             s.leadingAnchor.constraint(equalTo: sv.frameLayoutGuide.leadingAnchor, constant: 20), s.trailingAnchor.constraint(equalTo: sv.frameLayoutGuide.trailingAnchor, constant: -20),
             mini.view.heightAnchor.constraint(equalTo: mini.view.widthAnchor, multiplier: 0.75)
         ])
+        mini.view.isHidden = false; mini.view.translatesAutoresizingMaskIntoConstraints = false
         mini.activate(true)
         bao("")
         let nc = NotificationCenter.default
@@ -57,13 +59,13 @@ final class AutoPanel: UIViewController {
     }
     override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); mini.layout() }
     override func viewDidAppear(_ a: Bool) { super.viewDidAppear(a); if !mo { mo = true; batDau() } }
-    override func viewDidDisappear(_ a: Bool) { super.viewDidDisappear(a); timer?.invalidate() }
+    override func viewDidDisappear(_ a: Bool) { super.viewDidDisappear(a); timer?.invalidate(); onDong?() }
 
     private func bao(_ s: String, _ c: UIColor = .secondaryLabel) { state.text = s; state.textColor = c; state.isHidden = s.isEmpty }
 
     private func batDau() {
         mini.pip?.startPictureInPicture()
-        if let f = Engine.shared.lastFrame, -f.timeIntervalSinceNow < 10 { moFieldTest(); return }     // đang đọc màn hình sẵn
+        if Engine.shared.live { moFieldTest(); return }     // đang đọc màn hình sẵn
         cho = Date(); bao("Đang chờ bấm Bắt đầu phát sóng.")
         // Chờ cửa sổ nổi hiện xong rồi mới gọi bảng của iOS
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in self?.pick.subviews.compactMap { $0 as? UIButton }.first?.sendActions(for: .touchUpInside) }
@@ -73,7 +75,7 @@ final class AutoPanel: UIViewController {
         cho = nil; sang = Date(); daRa = false
         UIPasteboard.general.string = AutoPanel.ma
         Engine.ghiThu("báo mở Field Test")
-        bao("Đã sẵn sàng. Giờ mở Field Test.\nField Test còn mở sẵn: chuyển sang từ danh sách app đang mở.\nChưa mở: vào Điện thoại, Bàn phím, giữ ô số để dán mã \(AutoPanel.ma) rồi bấm gọi.", UIColor(red: 0.04, green: 0.48, blue: 0.23, alpha: 1))
+        bao("Đã sẵn sàng. Giờ mở Field Test.\nField Test còn mở sẵn: vuốt ngang thanh dưới cùng màn hình để chuyển sang.\nChưa mở: vào Điện thoại, Bàn phím, giữ ô số để dán mã \(AutoPanel.ma) rồi bấm gọi.", UIColor(red: 0.04, green: 0.48, blue: 0.23, alpha: 1))
     }
 
     @objc private func xuongNen() { if sang != nil { daRa = true } }
@@ -87,7 +89,7 @@ final class AutoPanel: UIViewController {
     }
 
     private func refresh() {
-        guard let t = cho, UIApplication.shared.applicationState == .active, let f = Engine.shared.lastFrame, f > t else { return }
+        guard let t = cho, UIApplication.shared.applicationState == .active, Engine.shared.live, -t.timeIntervalSinceNow > 0.7 else { return }
         moFieldTest()
     }
 }

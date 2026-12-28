@@ -25,6 +25,6 @@ function brief(json) {
   o.sub = [m.band || m.tech, m.pci != null ? 'PCI ' + m.pci : '', a.g ? km(a.g.d) : ''].filter(Boolean).join(' · ');
   if (k) { o.slat = k.lat; o.slon = k.lon; if (k.az != null && !a.m.siteOnly) o.az = k.az; }
   var age = s.ft ? Math.round((s.t - s.ft) / 1000) : 0;
-  o.note = age > 15 ? 'Số đọc cách đây ' + age + ' giây' : a.m.reason || (a.m.diffs.length ? 'Khác cellfile: ' + a.m.diffs.join('; ') : a.g && a.g.off != null && !a.m.siteOnly ? (a.g.inBeam ? 'Trong búp sóng' : 'Ngoài búp sóng') + ', lệch ' + Math.round(a.g.off) + '°' : '');
+  o.note = s.tam ? 'Tạm dừng ghi, bấm nút chạy để ghi tiếp' : s.live && s.recN == null ? 'Chưa ghi, bấm nút chạy để ghi' : age > 15 ? 'Số đọc cách đây ' + age + ' giây' : a.m.reason || (a.m.diffs.length ? 'Khác cellfile: ' + a.m.diffs.join('; ') : a.g && a.g.off != null && !a.m.siteOnly ? (a.g.inBeam ? 'Trong búp sóng' : 'Ngoài búp sóng') + ', lệch ' + Math.round(a.g.off) + '°' : '');
   return JSON.stringify(o);
 }
