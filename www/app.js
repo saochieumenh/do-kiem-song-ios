@@ -278,7 +278,7 @@ function stopRec() { N.stopLog(); S.rec = null; renderRec(); }
 /* iPhone: đọc màn hình còn bật từ lượt trước thì ghi luôn, chưa bật thì app hiện bảng bắt đầu */
 function moDo() { var r = N.startAuto(); if (r) toast(r === 'tat' ? 'Đang ghi. App đang chuyển sang Field Test.' : 'Đang ghi. Vuốt ngang thanh dưới cùng để về Field Test.'); }
 function startRec() {
-  trail.clear(); var n = N.startLog(); if (!n) { toast('Chưa ghi được log. Kiểm tra quyền Vị trí.'); return null; }
+  trail.clear(); closeSheet(); var n = N.startLog(); if (!n) { toast('Chưa ghi được log. Kiểm tra quyền Vị trí.'); return null; }
   S.rec = { name: n, n: 0, t: Date.now(), drawn: 0 }; if (N.auto) moDo(); else toast('Đang ghi. ' + (N.manual ? 'Hãy giữ màn hình sáng trong lúc ghi.' : 'Có thể tắt màn hình, app vẫn đo.')); renderRec(); return n;
 }
 $('bRec').onclick = function () {
@@ -286,7 +286,8 @@ $('bRec').onclick = function () {
   if (S.rec && Date.now() - S.rec.t < 1500) return;      // chạm hai lần liền: dịch vụ ghi chưa kịp chạy
   if (!S.rec) { startRec(); return; }
   var r = S.rec; stopRec(); if (pa.dangDo()) return;
-  var e = sheet('<div class="sh"><div><b>Đã lưu log đo</b><div class="sub">' + E(r.n + ' điểm. Xem lại ở mục Nhật ký.' + (N.auto ? ' Đọc màn hình vẫn bật cho lượt sau, tự tắt sau 15 phút.' : '')) + '</div></div><button class="x">Đóng</button></div>' + (r.n ? '<div class="btns"><button class="b p" id="rbc">Báo cáo một trang</button><button class="b" id="rpt">Tìm chỗ cần xử lý</button></div>' : ''));
+  var e = sheet('<div class="sh"><div><b>Đã lưu log đo</b><div class="sub">' + E(r.n + ' điểm. Xem lại ở mục Nhật ký.' + (N.auto ? ' Đọc màn hình vẫn bật cho lượt sau, tự tắt sau 15 phút.' : '')) + '</div></div><button class="x">Đóng</button></div>' + (r.n || N.auto ? '<div class="btns">' + (N.auto ? '<button class="b p" id="rlt">Đo lượt tiếp</button>' : '') + (r.n ? '<button class="b' + (N.auto ? '' : ' p') + '" id="rbc">Báo cáo một trang</button><button class="b" id="rpt">Tìm chỗ cần xử lý</button>' : '') + '</div>' : ''));
+  if (N.auto) $('rlt').onclick = startRec;
   if (r.n) { $('rbc').onclick = function () { closeSheet(); trangLog(r.name); }; $('rpt').onclick = function () { closeSheet(); XO.muc('opt'); page('opt'); opt.chon(r.name); }; }
 };
 /* Đọc log theo từng đợt ngắn để giao diện không bị đứng. from: bỏ qua số dòng đã đọc lần trước. */
