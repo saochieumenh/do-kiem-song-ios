@@ -33,7 +33,10 @@ xcrun simctl terminate "$DEV" $ID
 xcrun simctl launch "$DEV" $ID -panel; sleep 8
 xcrun simctl io "$DEV" screenshot kq/4-bang.png
 xcrun simctl terminate "$DEV" $ID
-xcrun simctl launch "$DEV" $ID -panel; sleep 6; xcrun simctl io "$DEV" screenshot kq/4b-cho.png; gui 2; sleep 3; xcrun simctl io "$DEV" screenshot kq/4c-ma.png
+xcrun simctl launch "$DEV" $ID -panel -ft tat; sleep 6; gui 2; sleep 4; xcrun simctl io "$DEV" screenshot kq/4d-phim-tat.png
+grep -q "mở Phím tắt: true" "$DATA/Documents/logs/debug.txt"; echo "KQ: có hình thì tự chạy phím tắt"
+xcrun simctl terminate "$DEV" $ID
+xcrun simctl launch "$DEV" $ID -panel -ft ma; sleep 6; xcrun simctl io "$DEV" screenshot kq/4b-cho.png; gui 2; sleep 3; xcrun simctl io "$DEV" screenshot kq/4c-ma.png
 grep -q "báo mở Field Test" "$DATA/Documents/logs/debug.txt"; echo "KQ: có hình thì báo mở Field Test"
 xcrun simctl launch "$DEV" com.apple.Preferences; sleep 4; gui 1; sleep 3      # giống đang ở Field Test
 xcrun simctl launch "$DEV" $ID; sleep 4; xcrun simctl io "$DEV" screenshot kq/4e-tro-lai.png

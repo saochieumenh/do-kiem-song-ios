@@ -126,7 +126,9 @@ final class MainController: UIViewController, WKUIDelegate, WKNavigationDelegate
         case "startAuto":
             Reader.shared.nghi(false)
             if engine.live {      // đang đọc màn hình sẵn: chỉ cần ghi tiếp, không hiện bảng
-                engine.ghi(true); mini.activate(true); mini.pip?.startPictureInPicture(); return true
+                engine.ghi(true); mini.activate(true); mini.pip?.startPictureInPicture()
+                if AutoPanel.cach == "tat" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { AutoPanel.sangFieldTest() }; return "tat" }
+                return true
             }
             if presentedViewController == nil { let v = AutoPanel(mini); v.onDong = { [weak self] in self?.datNen() }; present(v, animated: true) }
             return false
