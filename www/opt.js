@@ -39,10 +39,12 @@ Terrain.prototype.spots = function (c0, R, road, min) {
     var p = { lat: h.n - (r + 0.5) * s, lon: h.w + (c + 0.5) * s }; if (C.dist(p, c0) > R) continue; p.near = this.people(p, 300); if (p.near >= min) o.push(p);
   }
   o.sort(function (a, b) { return b.near - a.near; });
-  for (var i = 0; i < o.length && out.length < 60; i++) {
-    var a = o[i]; if (out.some(function (b) { return C.dist(a, b.c) < 250; })) continue; var g = null;
-    if (road) { g = road(a, 150); if (!g) continue; }
-    var q = g ? C.dest(g, C.bearing(g, a), Math.min(25, g.d)) : a; q = { lat: q.lat, lon: q.lon, c: a, near: this.people(q, 300), road: g && { cls: g.cls, name: g.name } }; if (q.near >= min) out.push(q);
+  for (var i = 0; i < o.length && out.length < 80; i++) {
+    var a = o[i]; if (out.some(function (b) { return C.dist(a, b.c) < 250; })) continue; var g = null, self = this;
+    function dat(g) { var q = g ? C.dest(g, C.bearing(g, a), Math.min(25, g.d)) : a; q = { lat: q.lat, lon: q.lon, c: a, near: self.people(q, 300), road: g && { cls: g.cls, name: g.name } }; if (q.near >= min) out.push(q); return q.near >= min; }
+    if (!road) { dat(null); continue; }
+    if ((g = road(a, 500, true)) && dat(g) && g.d <= 150) continue;      // có đường chính gần cụm dân thì xét thêm chỗ sát đường chính
+    if (g = road(a, 150)) dat(g);
   }
   return out;
 };
