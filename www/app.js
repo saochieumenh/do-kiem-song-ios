@@ -55,15 +55,16 @@ function buildSites() {
   S.sites = Object.keys(m).map(function (k) { return m[k]; });
 }
 var drawn = null;                 // vùng và mức phóng đã vẽ trạm: kéo bản đồ trong vùng này thì không vẽ lại
+function hien(t) { return S.lop ? t === S.lop : P.show[t]; }      // đang xem điểm đen thì chỉ hiện lớp 4G
 function drawSites(moved) {
   var z = map.getZoom(); if (moved && drawn && drawn.z === z && drawn.b.contains(map.getBounds())) return;
   gSites.clearLayers();
   var b = map.getBounds().pad(0.4), r = baseR(), n = 0; drawn = { z: z, b: b };
-  var vis = S.sites.filter(function (s) { return b.contains([s.lat, s.lon]) && s.cells.some(function (c) { return P.show[c.tech]; }); });
+  var vis = S.sites.filter(function (s) { return b.contains([s.lat, s.lon]) && s.cells.some(function (c) { return hien(c.tech); }); });
   vis.forEach(function (s) {
     if (z >= 13) {
       var seen = {};
-      s.cells.filter(function (c) { return P.show[c.tech]; }).sort(function (a, b) { return (RAD[b.band] || 1) - (RAD[a.band] || 1); }).forEach(function (c) {
+      s.cells.filter(function (c) { return hien(c.tech); }).sort(function (a, b) { return (RAD[b.band] || 1) - (RAD[a.band] || 1); }).forEach(function (c) {
         var q = c.band + '|' + c.az; if (c.az == null || seen[q]) return; seen[q] = 1;
         L.polygon(sectorPts(c, r * (RAD[c.band] || 1)), { renderer: canvas, color: COL[c.tech], weight: 1.2, fillColor: COL[c.tech], fillOpacity: 0.1 }).on('click', function (e) { L.DomEvent.stop(e); tap(e) || chamCanh(s, c, e); }).addTo(gSites);
       });
@@ -77,7 +78,7 @@ function chamCanh(s, c, e) {
   if (e.containerPoint.distanceTo(map.latLngToContainerPoint([s.lat, s.lon])) < 16) { siteSheet(s); return; }
   var t = { lat: e.latlng.lat, lon: e.latlng.lng }, r = baseR();
   var l = s.cells.filter(function (k) {
-    if (!P.show[k.tech] || k.az == null) return false; if (k === c) return true;
+    if (!hien(k.tech) || k.az == null) return false; if (k === c) return true;
     return Math.abs((C.bearing(k, t) - k.az + 540) % 360 - 180) <= (k.bw || 60) / 2 && C.dist(k, t) <= r * (RAD[k.band] || 1);
   }).sort(function (a, b) { return (a === c ? 0 : RAD[a.band] || 1) - (b === c ? 0 : RAD[b.band] || 1); });
   cellSheet(s, c, l);
@@ -283,7 +284,7 @@ function cellSheet(s, c, l) {
   var g = S.last && C.geometry(S.last.pos, c), w = c.tech === '3G', ten = function (k) { var x = /([A-Z]\d\d)(?:[-_][A-Z]{3})?$/.exec(k.name); return k.tech + ' ' + v(k.band) + ' · ' + (x ? x[1] : k.name); };
   var h = '<div class="sh"><div><b>' + E(c.name) + '</b><div class="sub">' + E([c.site, c.csht].filter(Boolean).join(' · ')) + '</div></div><button class="x">Đóng</button></div>' +
     (l && l.length > 1 ? '<p class="sub" style="margin:10px 0 0">Chỗ này có ' + l.length + ' cell chồng nhau:</p><div class="btns cc">' + l.map(function (k) { return '<button class="b' + (k === c ? ' p' : '') + '">' + E(ten(k)) + '</button>'; }).join('') + '</div>' : '') +
-    '<div class="g" style="margin-top:12px">' + [['Băng tần', c.band], ['ARFCN', c.arfcn], [w ? 'PSC' : 'PCI', c.pci], [w || c.node == null ? 'CI' : c.tech === '5G' ? 'gNB-CI' : 'eNB-CI', !w && c.node != null ? c.node + (c.ci != null ? '-' + c.ci : '') : c.ci], ['Azimuth', c.az == null ? null : c.az + '°'], ['Tilt', c.tilt == null ? null : c.tilt + '°'], ['Cao anten', c.h == null ? null : c.h + ' m'], [w ? 'LAC' : 'TAC', c.lac], ['Cách máy', g ? km(g.d) : null]].map(function (x) { return '<div><span>' + x[0] + '</span><b>' + E(v(x[1])) + '</b></div>'; }).join('') + '</div>' +
+    '<div class="g" style="margin-top:12px">' + [['Băng tần', c.band && c.suy ? c.band + ' (suy từ tên)' : c.band], ['ARFCN', c.arfcn], [w ? 'PSC' : 'PCI', c.pci], [w || c.node == null ? 'CI' : c.tech === '5G' ? 'gNB-CI' : 'eNB-CI', !w && c.node != null ? c.node + (c.ci != null ? '-' + c.ci : '') : c.ci], ['Azimuth', c.az == null ? null : c.az + '°'], ['Tilt', c.tilt == null ? null : c.tilt + '°'], ['Cao anten', c.h == null ? null : c.h + ' m'], [w ? 'LAC' : 'TAC', c.lac], ['Cách máy', g ? km(g.d) : null]].map(function (x) { return '<div><span>' + x[0] + '</span><b>' + E(v(x[1])) + '</b></div>'; }).join('') + '</div>' +
     '<div class="btns"><button class="b p" id="cdg">Chỉ đường</button><button class="b" id="ctr">Cả trạm</button><button class="b" id="cau">Audit trạm</button></div>';
   sheet(h, function () { cellXem = null; veChon(); }); cellXem = c.az == null ? null : c; veChon();
   var p = map.latLngToContainerPoint([c.lat, c.lon]), tr = $('card').offsetTop + $('card').offsetHeight, day = map.getSize().y - $('sheet').offsetHeight;      // bảng che mất trạm thì kéo trạm lên chỗ trống
@@ -527,6 +528,7 @@ XO.muc = function (k) {
   ['pa', 'den', 'opt', 'ss', 'pci'].forEach(function (x) { $(x).hidden = x !== k; }); document.querySelector('.seg').hidden = k === 'pa'; $('optH').textContent = k === 'pa' ? 'Phản ánh khách hàng' : 'Phân tích';
   document.querySelectorAll('.seg button').forEach(function (e) { e.classList.toggle('on', e.dataset.s === k); });
 }; XO.soSanh = function (a, b) { XO.muc('ss'); page('opt'); $('p-opt').scrollTop = 0; return ss.mo(a, b); };
+XO.lop = function (t) { if ((S.lop || null) !== (t || null)) { S.lop = t || null; drawSites(); } };
 XO.bar = function (t, off) { var e = $('lop'); e.hidden = false; e.querySelector('span').textContent = t; e.querySelector('button').onclick = function () { e.hidden = true; closeSheet(); off(); }; };
 var den = DenUI(XO), ss = SoSanhUI(XO), pci = PciUI(XO); XO.pci = pci; XO.chep = chep; XO.nguon = function (t, s) { SRC[t] = s; save(); }; XO.napCel = function () { return loadCels().then(function () { if ($('p-set').classList.contains('on')) renderSet(); }); };
 var may = XO.may = May(XO), phieu = XO.phieu = PhieuUI(XO), pa = PhanAnhUI(XO);

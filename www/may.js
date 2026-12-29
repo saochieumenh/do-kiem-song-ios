@@ -59,11 +59,11 @@ async function guiMot(p) {
   // Đứt mạng giữa chừng thì lần sau gửi tiếp từ ảnh còn thiếu
   var g = doc(KG), tu = g && g.id === p.id && g.lan === r.lan ? g.n : 0;
   if (!r.xong) { for (var i = tu; i < p.anh.length; i++) { dangGui.tien = i + '/' + p.anh.length + ' ảnh'; nghe(p); await goi('PUT', 'phieu/' + p.id + '/anh/' + i, { nhan: p.anh[i].nhan, d: p.anh[i].d }); ghi(KG, { id: p.id, lan: r.lan, n: i + 1 }); } try { p.so = (await goi('POST', 'phieu/' + p.id + '/xong', {})).so; } catch (e) { if (e.ma === 409) ghi(KG, null); throw e; } }
-  ghi(KG, null); delete p.loi; p.tt = 'gui'; await kho.luu(p);
+  ghi(KG, null); delete p.loi; p.tt = 'gui'; if (tk && tk.nguoi.vai === 'admin') await kho.xoa(p.id); else await kho.luu(p);
 }
 function hangDoi() {
-  if (gui || !tk || tk.nguoi.vai !== 'ktv' || tk.nguoi.doi || navigator.onLine === false) return gui || Promise.resolve();
-  gui = (async function () { var l = (await kho.het()).filter(function (p) { return p.tt === 'cho'; }).reverse(); for (var p of l) { p = await kho.lay(p.id); if (!p || p.tt !== 'cho') continue; dangGui = { id: p.id, tien: '' }; try { await guiMot(p); X.toast('Đã gửi phiếu ' + p.ten); } catch (e) { if (e.mang || !tk) { dem++; break; } p.loi = e.message; if (e.ma === 400 || e.ma === 403 || e.ma === 413) p.tt = 'nhap'; await kho.luu(p); } dangGui = null; dem++; nghe(); } })().catch(function (e) { X.toast(e.message); }).then(function () { gui = null; dangGui = null; nghe(); }); return gui;
+  if (gui || !tk || tk.nguoi.vai === 'chu' || tk.nguoi.doi || navigator.onLine === false) return gui || Promise.resolve();
+  var ap = false; gui = (async function () { var l = (await kho.het()).filter(function (p) { return p.tt === 'cho'; }).reverse(); for (var p of l) { p = await kho.lay(p.id); if (!p || p.tt !== 'cho') continue; dangGui = { id: p.id, tien: '' }; try { await guiMot(p); if (tk && tk.nguoi.vai === 'admin') { ap = true; X.toast('Đã áp dụng audit trạm ' + p.ten); } else X.toast('Đã gửi phiếu ' + p.ten); } catch (e) { if (e.mang || !tk) { dem++; break; } p.loi = e.message; if (e.ma === 400 || e.ma === 403 || e.ma === 413) p.tt = 'nhap'; await kho.luu(p); } dangGui = null; dem++; nghe(); } })().catch(function (e) { X.toast(e.message); }).then(function () { gui = null; dangGui = null; nghe(); if (ap) dongBo(); }); return gui;
 }
 function dayCel(tech, text, ten, so) { return goi('PUT', 'cellfile/' + tech + '?ten=' + encodeURIComponent(ten.slice(0, 120)) + '&so=' + so, text); }
 setInterval(function () { if (!document.hidden) dongBo(); }, 120000); window.addEventListener('online', function () { dongBo(); }); document.addEventListener('visibilitychange', function () { if (!document.hidden) dongBo(); });

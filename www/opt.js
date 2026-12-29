@@ -123,12 +123,15 @@ function clusters(bins) {
 function center(g) { var la = 0, lo = 0; g.forEach(function (b) { la += b.lat; lo += b.lon; }); var c = { lat: la / g.length, lon: lo / g.length }, best = g[0]; g.forEach(function (b) { if (C.dist(b, c) < C.dist(best, c)) best = b; }); return { lat: best.lat, lon: best.lon }; }
 function some(g, n) { if (g.length <= n) return g; var o = []; for (var i = 0; i < n; i++) o.push(g[Math.floor(i * g.length / n)]); return o; }
 function siteKey(c) { return c.lat.toFixed(4) + ',' + c.lon.toFixed(4); }
+/* Hai cell cùng tần số; cell trống EARFCN trong cellfile thì so theo băng. */
+function cung(a, b) { return a.arfcn != null && b.arfcn != null ? a.arfcn === b.arfcn : a.band === b.band; }
 function mor(c) { return /^(MBF|VNP)/i.test(c.name); }
 
 /* ---------- Phân tích ---------- */
 function Optimizer(list, cells, T, opt) {
   this.T = T; this.o = opt || {}; this.bins = binning(list); this.now = {}; this.L = new Map();
   this.cells = cells.filter(function (c) { return c.tech === '4G' && c.az != null && F[c.band] && !/iot|(^|-)NB/i.test(c.name); });
+  this.cot = cells.filter(function (c) { return !/iot|(^|-)NB/i.test(c.name); });      // mọi cột đang có, kể cả trạm thiếu azimuth hoặc chỉ có 3G, 5G
   this.sites = {}; var self = this;
   this.cells.forEach(function (c) { var k = siteKey(c); (self.sites[k] = self.sites[k] || { key: k, lat: c.lat, lon: c.lon, cells: [] }).cells.push(c); });
   this.sl = Object.keys(this.sites).map(function (k) { return self.sites[k]; });
@@ -156,7 +159,7 @@ P.near = function (p, m) { return this.sl.map(function (s) { return { s: s, d: C
 P.cur = function (c, b) {
   if (b.cell === c && b.srv != null) return b.srv;
   var v = this.pred(c, b); if (b.lvl == null) return Math.min(v, -120);
-  return b.cell && b.srv != null && b.cell.arfcn === c.arfcn ? Math.min(v, b.srv + 3) : v;
+  return b.cell && b.srv != null && cung(b.cell, c) ? Math.min(v, b.srv + 3) : v;
 };
 /* Mức thu của ô b nếu cell c đổi sang cấu hình mới. Ô đang do c phục vụ thì lấy số đo thật cộng phần thay đổi. */
 P.after = function (c, b, cfg) {
@@ -192,9 +195,9 @@ P.fix = function (z) {
   });
   if (top && this.nCal >= 5 && top.v - meas >= 15 && top.v >= -98) out.check = { c: top.c, pred: Math.round(top.v), meas: meas, seen: top.s.cells.some(function (c) { return self.served[c.name]; }) };
   out.top = top;
-  var opts = [], mine = {}; z.forEach(function (b) { if (b.cell) mine[b.cell.arfcn] = 1; });
+  var opts = [], mine = {}; z.forEach(function (b) { if (b.cell) mine[b.cell.name] = b.cell; }); var ds = Object.keys(mine).map(function (k) { return mine[k]; });
   // Băng tần khác của trạm gần đó đáng lẽ đã phủ tốt mà máy không dùng: xem tham số chuyển băng tần trước khi tốn công
-  cand.forEach(function (x) { if (mine[x.c.arfcn] || !Object.keys(mine).length) return; var v = bs.map(function (b) { return self.cur(x.c, b); }); opts.push({ kind: 'layer', cost: 0, c: x.c, share: share(v), med: med(v), harm: 0 }); });
+  cand.forEach(function (x) { if (!ds.length || ds.some(function (q) { return cung(q, x.c); })) return; var v = bs.map(function (b) { return self.cur(x.c, b); }); opts.push({ kind: 'layer', cost: 0, c: x.c, share: share(v), med: med(v), harm: 0 }); });
   cand.forEach(function (x) { var b = self.tune(x.c, bs); if (b && b.share > 0 && (b.dt || b.ds)) { b.kind = 'tune'; b.cost = 1; opts.push(b); } });
   var done = {};
   cand.forEach(function (x) {
@@ -221,7 +224,7 @@ P.newSite = function (z, bs, c0) {
   }
   l.forEach(function (p) { (self.o.planned || []).forEach(function (q) { var d = C.dist(p, q); if (d <= 1000 && (!p.plan || d < p.pd)) { p.plan = q; p.pd = d; } }); cs.push(p); });
   cs.forEach(function (p) {
-    if (!p.same) { if (self.near(p, 500)[0]) return; if (T && !T.has(p)) return; }
+    if (!p.same) { if (self.near(p, 500)[0] || self.cot.some(function (c) { return Math.abs(c.lat - p.lat) < 0.005 && C.dist(c, p) <= 500; })) return; if (T && !T.has(p)) return; }
     var pop = T ? T.people(p, 500) : 0;
     [30, 42, 50].forEach(function (h) { ['L1800', 'L900'].forEach(function (band) {
       var v = bs.map(function (b) { var l = link(T, p, h, band, b); return l.rx + pattern(l, band, null, 3) + self.g; }), g = share(v);
@@ -283,9 +286,9 @@ P.overshoot = function () {
 P.noisy = function () {
   var self = this, l = this.bins.filter(function (b) { return b.lvl != null && b.lvl >= -100 && b.snr != null && b.snr <= 3 && b.cell; });
   return clusters(l).filter(function (z) { return z.length >= 4; }).map(function (z) {
-    var n = {}, main = {}, p = center(z), bs = some(z, 24); z.forEach(function (b) { main[b.cell.name] = main[b.cell.name] || { c: b.cell, n: 0 }; main[b.cell.name].n++; Object.keys(b.nb).forEach(function (k) { var v = med(b.nb[k].l); if (v >= b.lvl - 6 && b.nb[k].c.arfcn === b.cell.arfcn) (n[k] = n[k] || { c: b.nb[k].c, n: 0 }).n++; }); });
+    var n = {}, main = {}, p = center(z), bs = some(z, 24); z.forEach(function (b) { main[b.cell.name] = main[b.cell.name] || { c: b.cell, n: 0 }; main[b.cell.name].n++; Object.keys(b.nb).forEach(function (k) { var v = med(b.nb[k].l); if (v >= b.lvl - 6 && cung(b.nb[k].c, b.cell)) (n[k] = n[k] || { c: b.nb[k].c, n: 0 }).n++; }); });
     var top = Object.keys(main).map(function (k) { return main[k]; }).sort(function (a, b) { return b.n - a.n; })[0].c, riv = Object.keys(n).map(function (k) { return n[k]; }).filter(function (x) { return x.c !== top; }), seen = riv.length > 0;
-    if (!seen) self.near(p, 6000).forEach(function (x) { x.s.cells.forEach(function (q) { if (q === top || q.arfcn !== top.arfcn) return; var v = med(bs.map(function (b) { return self.pred(q, b); })); if (v >= med(bs.map(function (b) { return b.lvl; })) - 6) riv.push({ c: q, n: v }); }); });
+    if (!seen) self.near(p, 6000).forEach(function (x) { x.s.cells.forEach(function (q) { if (q === top || !cung(q, top)) return; var v = med(bs.map(function (b) { return self.pred(q, b); })); if (v >= med(bs.map(function (b) { return b.lvl; })) - 6) riv.push({ c: q, n: v }); }); });
     riv.sort(function (a, b) { return b.n - a.n; }); riv = riv.slice(0, 3).map(function (x) { return x.c; });
     return { type: 'noise', c: top, riv: riv, seen: seen, mod3: riv.filter(function (q) { return q.pci != null && top.pci != null && q.pci % 3 === top.pci % 3; }), bins: z, pos: p, size: z.size, lvl: med(z.map(function (b) { return b.lvl; })), snr: med(z.map(function (b) { return b.snr; })) };
   });
@@ -312,6 +315,6 @@ P.run = function (tick) {
     })();
   });
 };
-root.Opt = { tienDuong: tienDuong, Terrain: Terrain, Optimizer: Optimizer, link: link, pattern: pattern, obstruct: obstruct, binning: binning, clusters: clusters, moran: mor, WEAK: WEAK, HOLE: HOLE, GOAL: GOAL };
+root.Opt = { cung: cung, tienDuong: tienDuong, Terrain: Terrain, Optimizer: Optimizer, link: link, pattern: pattern, obstruct: obstruct, binning: binning, clusters: clusters, moran: mor, WEAK: WEAK, HOLE: HOLE, GOAL: GOAL };
 if (typeof module !== 'undefined') module.exports = root.Opt;
 })(typeof window !== 'undefined' ? window : globalThis);

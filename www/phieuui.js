@@ -11,6 +11,7 @@ function loi(e) { X.toast(e && e.message || 'Không làm được, thử lại')
 function nut(id, t, k, tat) { return '<button class="b ' + (k || '') + '" id="' + id + '"' + (tat ? ' disabled' : '') + '>' + t + '</button>'; }
 function o(id, t, gt, them) { return '<label class="o"><span>' + t + '</span><input id="' + id + '" type="text" value="' + E(gt == null ? '' : gt) + '" autocomplete="off" ' + (them || '') + '></label>'; }
 function chon(ten, gt, l) { return '<div class="lc">' + l.map(function (x) { return '<button data-c="' + ten + ':' + x[0] + '" class="' + (gt === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>'; }
+function duoc() { return M.la('ktv') || M.la('admin'); }      // admin audit thì áp dụng ngay, không qua duyệt
 function tieu(t) { $('qlH').textContent = t; }
 
 /* ================= Vào từng màn hình ================= */
@@ -52,7 +53,7 @@ function veDs(e) {
   var ad = M.la('admin'); khoaDs = M.moi() + '|' + M.dem(); tieu(ad ? 'Phiếu gửi về' : 'Phiếu của tôi');
   e.innerHTML = (ad ? '<div class="chips">' + [['moi', 'Chờ duyệt'], ['duyet', 'Đã duyệt'], ['tra', 'Đã trả lại'], ['', 'Tất cả']].map(function (x) { return '<button data-l="' + x[0] + '" class="' + (loc === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' : '') + '<div id="qn"></div><div id="qs"><p class="sub">Đang tải</p></div>';
   moiCai('[data-l]', function (b) { b.onclick = function () { loc = b.dataset.l; ds = null; render(); }; });
-  if (!ad) M.kho.het().then(function (l) { l = l.filter(function (q) { return q.tt !== 'gui'; }); if (!$('qn')) return; $('qn').innerHTML = l.map(function (q) { return dong(q, 'n'); }).join(''); moiCai('[data-n]', function (b) { b.onclick = function () { M.kho.lay(b.dataset.n).then(function (q) { var g = M.dangGui(); if (g && q && g.id === q.id) { X.toast('Phiếu này đang gửi, chờ gửi xong'); return; } if (!q || q.tt === 'gui') { render(); return; } if (q.tt === 'cho') { q.tt = 'nhap'; M.suaPhieu(q.id); } p = q; mo('phieu'); }); }; }); }).catch(loi);
+  M.kho.het().then(function (l) { l = l.filter(function (q) { return q.tt !== 'gui'; }); if (!$('qn')) return; $('qn').innerHTML = l.map(function (q) { return dong(q, 'n'); }).join(''); moiCai('[data-n]', function (b) { b.onclick = function () { M.kho.lay(b.dataset.n).then(function (q) { var g = M.dangGui(); if (g && q && g.id === q.id) { X.toast('Phiếu này đang gửi, chờ gửi xong'); return; } if (!q || q.tt === 'gui') { render(); return; } if (q.tt === 'cho') { q.tt = 'nhap'; M.suaPhieu(q.id); } p = q; mo('phieu'); }); }; }); }).catch(loi);
   taiDs(0);
 }
 function taiDs(truoc) {
@@ -65,9 +66,9 @@ function taiDs(truoc) {
 
 /* ================= Audit trạm: chọn trạm ================= */
 function veChonTram(e) {
-  tieu('Audit trạm'); if (!M.la('ktv')) { e.innerHTML = '<p class="sub">Phần này dành cho tài khoản kỹ thuật viên hiện trường.</p>'; return; }
+  tieu('Audit trạm'); if (!duoc()) { e.innerHTML = '<p class="sub">Phần này dành cho kỹ thuật viên và admin tỉnh.</p>'; return; }
   var pos = X.S.last && X.S.last.pos; choVi = pos || {}; var l = pos ? X.S.sites.map(function (s) { return { s: s, d: C.dist(pos, s) }; }).sort(function (a, b) { return a.d - b.d; }).slice(0, 6) : [];
-  e.innerHTML = '<div class="box"><b>Trạm gần chỗ anh chị đang đứng</b>' + (l.length ? l.map(function (x, i) { return '<button class="row" data-s="' + i + '"><b>' + E(tenTram(x.s)) + '</b><div class="sub">' + E([x.s.cells[0].csht, 'cách ' + km(x.d)].filter(Boolean).join(', ')) + '</div></button>'; }).join('') : '<p class="sub">' + (pos ? 'Chưa có cellfile của tỉnh.' : 'Đang chờ vị trí GPS, danh sách sẽ tự hiện.') + '</p>') + '<div class="btns">' + nut('stm', 'Tìm trạm khác') + '</div></div><p class="sub">So thông số trong cellfile với thực tế, chụp ảnh rồi gửi phiếu về admin tỉnh. Làm được khi mất mạng, phiếu tự gửi khi có mạng.</p>';
+  e.innerHTML = '<div class="box"><b>Trạm gần chỗ anh chị đang đứng</b>' + (l.length ? l.map(function (x, i) { return '<button class="row" data-s="' + i + '"><b>' + E(tenTram(x.s)) + '</b><div class="sub">' + E([x.s.cells[0].csht, 'cách ' + km(x.d)].filter(Boolean).join(', ')) + '</div></button>'; }).join('') : '<p class="sub">' + (pos ? 'Chưa có cellfile của tỉnh.' : 'Đang chờ vị trí GPS, danh sách sẽ tự hiện.') + '</p>') + '<div class="btns">' + nut('stm', 'Tìm trạm khác') + '</div></div><p class="sub">So thông số trong cellfile với thực tế, chụp ảnh rồi ' + (M.la('admin') ? 'lưu. Thay đổi vào ngay cellfile của cả tỉnh và được ghi vào Lịch sử' : 'gửi phiếu về admin tỉnh') + '. Làm được khi mất mạng, phiếu tự gửi khi có mạng.</p>';
   moiCai('[data-s]', function (b) { b.onclick = function () { audit(l[+b.dataset.s].s); }; }); on('stm', function () { X.page('map'); $('bFind').click(); });
 }
 function tenTram(s) { return s.cells[0].site || X.shortName(s.cells[0]); }
@@ -75,7 +76,7 @@ function cung(s) { var c = s.cells[0].csht; return c ? X.S.cells.filter(function
 function tram(s) { var l = cung(s); return { tram: tenTram(s), lat0: s.lat, lon0: s.lon, goc: l.map(function (c) { return { n: c.name, g: c.tech, lat: c.lat, lon: c.lon }; }), nhom: A.sector(l), td: { kq: '' }, thieu: '' }; }
 function moiPhieu(loai, ten, csht, nd) { return { id: A.ma(), uid: M.nguoi().id, loai: loai, ten: ten.slice(0, 120), csht: csht || '', tt: 'nhap', luc: Date.now(), anh: [], nd: Object.assign({ luc: Date.now(), ghi: '', doi: [] }, nd) }; }
 function audit(s) {
-  if (!M.la('ktv')) { if (!M.nguoi()) { X.toast('Đăng nhập tài khoản kỹ thuật viên để audit trạm'); mo('vao'); } else X.toast('Phần này dành cho tài khoản kỹ thuật viên hiện trường'); return; }
+  if (!duoc()) { if (!M.nguoi()) { X.toast('Đăng nhập để audit trạm'); mo('vao'); } else X.toast('Phần này dành cho kỹ thuật viên và admin tỉnh'); return; }
   var ten = tenTram(s), cs = s.cells[0].csht || ''; M.kho.het().then(function (l) { p = l.filter(function (q) { return q.tt === 'nhap' && q.loai === 'audit' && q.ten === ten.slice(0, 120) && q.csht === cs; })[0] || moiPhieu('audit', ten, cs, tram(s)); mo('phieu'); }).catch(loi);
 }
 /* Phiếu xử lý PAKH: lấy sẵn kết quả đo và phương án từ phần phản ánh. */
@@ -94,7 +95,7 @@ function vePhieu(e) {
   if (pa) h += '<div class="box"><b>Việc đã làm</b><div class="lc">' + LAM.map(function (t, i) { return '<button data-w="' + i + '" class="' + (f.lam.indexOf(t) >= 0 ? 'on' : '') + '">' + t + '</button>'; }).join('') + '</div><textarea id="plt" rows="2" placeholder="Ghi thêm việc đã làm">' + E(f.lamThem) + '</textarea><p class="sub" style="margin-bottom:4px">Kết quả</p>' + chon('kqXl', f.kqXl, [['xong', 'Khách đã dùng tốt'], ['motphan', 'Cải thiện một phần'], ['chua', 'Chưa xử lý được']]) + '</div><div class="box"><b>Ảnh hiện trường</b>' + anhO('ht', 'Nơi khách phản ánh, màn hình đo', 'Hiện trường') + anhO('sau', 'Sau khi xử lý', 'Sau xử lý') + '</div>';
   if (pa && !f.nhom) h += '<div class="box"><b>Có chỉnh anten ở trạm không</b><p class="sub">Nếu đã chỉnh tilt, azimuth hoặc độ cao, chọn trạm để ghi số mới. Admin duyệt thì cellfile được cập nhật.</p>' + ganNha().map(function (x, i) { return '<button class="row" data-t="' + i + '"><b>' + E(tenTram(x.s)) + '</b><div class="sub">' + E('cách nhà khách ' + km(x.d)) + '</div></button>'; }).join('') + '</div>';
   if (f.nhom) h += veTram(f, pa);
-  h += '<div class="box"><b>Ghi chú</b><textarea id="pgh" rows="3" placeholder="Tình trạng cột, thiết bị, điều admin cần biết">' + E(f.ghi) + '</textarea></div><div id="pth"></div><div class="btns">' + nut('pgu', 'Gửi admin tỉnh', 'p') + nut('pxo', 'Xoá phiếu nháp', 'r') + '</div>';
+  h += '<div class="box"><b>Ghi chú</b><textarea id="pgh" rows="3" placeholder="Tình trạng cột, thiết bị, điều admin cần biết">' + E(f.ghi) + '</textarea></div><div id="pth"></div><div class="btns">' + nut('pgu', M.la('admin') ? 'Lưu và áp dụng cho cả tỉnh' : 'Gửi admin tỉnh', 'p') + nut('pxo', 'Xoá phiếu nháp', 'r') + '</div>';
   e.innerHTML = h; nhacThieu(false); gan(e, f, pa);
 }
 function ganNha() { var t = p.nd.pa; return X.S.sites.map(function (s) { return { s: s, d: C.dist(t, s) }; }).sort(function (a, b) { return a.d - b.d; }).slice(0, 6); }
@@ -127,11 +128,11 @@ function gan(e, f, pa) {
   on('pgu', guiPhieu); on('pxo', function () { if (!this.dataset.ok) { this.dataset.ok = 1; this.textContent = 'Bấm lần nữa để xoá'; return; } var i = p.id; clearTimeout(hen); p = null; M.kho.xoa(i).then(function () { mo('ds'); }, loi); });
 }
 function giu() { var y = $('p-ql').scrollTop; render(); $('p-ql').scrollTop = y; }
-function nhacThieu(ro) { var l = A.thieu(p), e = $('pth'); if (!e) return l; var d = p.nd.nhom ? A.doi(p.nd).length : 0; e.innerHTML = l.length ? '<div class="box"><b' + (ro ? ' class="alert"' : '') + '>Còn thiếu ' + l.length + ' mục</b><ul class="moi">' + l.map(function (x) { return '<li>' + E(x) + '</li>'; }).join('') + '</ul></div>' : '<p class="sub">' + (d ? d + ' thông số khác cellfile sẽ được đề nghị cập nhật.' : 'Không có thông số nào khác cellfile.') + '</p>'; return l; }
+function nhacThieu(ro) { var l = A.thieu(p), e = $('pth'); if (!e) return l; var ad = M.la('admin'), d = p.nd.nhom ? A.doi(p.nd).length : 0; e.innerHTML = l.length ? '<div class="box"><b' + (ro ? ' class="alert"' : '') + '>Còn thiếu ' + l.length + ' mục</b><ul class="moi">' + l.map(function (x) { return '<li>' + E(x) + '</li>'; }).join('') + '</ul></div>' : '<p class="sub">' + (d ? d + ' thông số khác cellfile sẽ được ' + (ad ? 'cập nhật ngay cho cả tỉnh:' : 'đề nghị cập nhật.') : 'Không có thông số nào khác cellfile.') + '</p>' + (d && ad ? '<div class="box">' + gopDoi(A.doi(p.nd)).map(function (x) { return '<div class="row"><b>' + x.ten + ': ' + E(x.cu) + ' thành ' + E(x.moi) + '</b><div class="sub">' + E(x.cell.join(', ')) + '</div></div>'; }).join('') + '</div>' : ''); return l; }
 function guiPhieu() {
   if (nhacThieu(true).length) { $('pth').scrollIntoView({ block: 'center' }); X.toast('Phiếu còn thiếu mục, xem danh sách phía trên'); return; } if (p.anh.length > 40) { X.toast('Phiếu có quá 40 ảnh, hãy bớt lại'); return; } if (dangAnh) { X.toast('Đang xử lý ảnh, chờ một chút rồi gửi'); return; }
   M.suaPhieu(p.id); var q = p, a = X.S.last && X.S.last.pos; q.nd.doi = q.nd.nhom ? A.doi(q.nd) : []; q.nd.luc = Date.now(); q.nd.pos = a ? { lat: a.lat, lon: a.lon, acc: Math.round(a.acc || 0) } : null; q.tt = 'cho'; q.sodoi = q.nd.doi.length; delete q.loi; clearTimeout(hen); p = null;
-  M.kho.luu(q).then(function () { if (navigator.onLine === false) X.toast('Đã lưu. Phiếu tự gửi khi có mạng'); else X.toast('Đang gửi phiếu'); mo('ds'); M.hangDoi(); }, function (x) { p = q; q.tt = 'nhap'; loi(x); });
+  M.kho.luu(q).then(function () { if (navigator.onLine === false) X.toast('Đã lưu. Phiếu tự gửi khi có mạng'); else X.toast('Đang gửi phiếu'); if (M.la('admin')) loc = 'duyet'; mo('ds'); M.hangDoi(); }, function (x) { p = q; q.tt = 'nhap'; loi(x); });
 }
 
 /* ---------- Toạ độ: trung bình các lần GPS báo trong 10 giây. Lệch trên 300 m có thể do đứng nhầm chỗ nên để người đo tự chọn ---------- */
@@ -142,7 +143,7 @@ function doToaDo() {
     if (!l.length) { X.toast('Chưa có vị trí GPS, ra chỗ thoáng rồi thử lại'); giu(); return; } var best = Math.min.apply(null, l.map(function (x) { return x.acc; })); if (best > 25) { X.toast('GPS còn sai số ' + Math.round(best) + ' m, ra chỗ thoáng rồi đo lại'); giu(); return; }
     l = l.filter(function (x) { return x.acc <= best * 1.5; }); var tb = function (k) { return l.reduce(function (a, b) { return a + b[k]; }, 0) / l.length; }, d = q.nd.td; d.lat = +tb('lat').toFixed(6); d.lon = +tb('lon').toFixed(6); d.acc = best; d.lech = C.dist(d, { lat: q.nd.lat0, lon: q.nd.lon0 }); d.kq = d.lech > 300 ? '' : d.lech > 30 ? 'sai' : 'dung'; luu(); giu(); }, 1000);
 }
-function mau(a) { var q = a && a.pos; if (gom && q && Date.now() - a.t < 10000) gom.push({ lat: q.lat, lon: q.lon, acc: q.acc || 50 }); if (lon && lon.ve) lon.ve(); if (q && man === 'audit' && M.la('ktv') && $('p-ql').classList.contains('on') && choVi && (choVi.lat == null || C.dist(choVi, q) > 100)) giu(); }
+function mau(a) { var q = a && a.pos; if (gom && q && Date.now() - a.t < 10000) gom.push({ lat: q.lat, lon: q.lon, acc: q.acc || 50 }); if (lon && lon.ve) lon.ve(); if (q && man === 'audit' && duoc() && $('p-ql').classList.contains('on') && choVi && (choVi.lat == null || C.dist(choVi, q) > 100)) giu(); }
 
 /* ---------- Hướng anten: la bàn, hoặc theo chỗ đứng trước mặt anten ---------- */
 function dongLaBan() { $('chup').hidden = true; $('chup').innerHTML = ''; if (lon && lon.tat) lon.tat(); lon = null; }
@@ -189,9 +190,9 @@ function ve1(e, f) {
   h = '<div class="box"><span class="ot" style="color:' + s[1] + '">' + s[0] + (f.lan > 1 ? ', gửi lần ' + f.lan : '') + '</span><b>' + E(f.ten) + '</b><div class="sub">' + E([LOAI[f.loai], f.csht, f.ktv, 'gửi ' + gio(f.gui)].filter(Boolean).join(', ')) + '</div>' + (f.xu ? '<div class="row"><b>' + E((f.tt === 'duyet' ? 'Duyệt ' : 'Trả lại ') + gio(f.xu)) + '</b><div class="sub">' + E(f.boi + (f.ghi ? ': ' + f.ghi : '')) + '</div></div>' : '') + '</div>';
   if (n.pa) h += '<div class="box"><b>Phản ánh khách hàng</b><div class="sub">' + E(n.pa.mo) + '</div>' + n.pa.so.concat([['Việc đã làm', n.lam.concat(n.lamThem || []).join('. ')], ['Kết quả', KQ[n.kqXl] || '']]).map(function (x) { return '<div class="row"><b>' + E(x[0]) + '</b><div class="sub">' + E(x[1]) + '</div></div>'; }).join('') + '</div>';
   if (n.td && n.td.lat != null) h += '<div class="box"><b>Toạ độ</b><div class="sub">' + E('Đo tại chân cột ' + n.td.lat.toFixed(6) + ', ' + n.td.lon.toFixed(6) + ', lệch cellfile ' + km(n.td.lech) + ', sai số GPS ' + Math.round(n.td.acc) + ' m') + '</div></div>';
-  if (n.pos && n.lat0 != null) h += '<p class="sub">Lúc gửi, máy của kỹ thuật viên cách trạm ' + km(C.dist(n.pos, { lat: n.lat0, lon: n.lon0 })) + '.</p>';
+  if (n.pos && n.lat0 != null) h += '<p class="sub">Lúc gửi, máy đo cách trạm ' + km(C.dist(n.pos, { lat: n.lat0, lon: n.lon0 })) + '.</p>';
   h += '<div class="box"><b>' + (n.doi.length ? 'Thay đổi so với cellfile' : 'Không có thay đổi cellfile') + '</b>' + (duyet && n.doi.length ? '<p class="sub">Bỏ chọn mục nào không đồng ý. Mục được duyệt sẽ sửa cellfile của cả tỉnh.</p>' : '') + gopDoi(n.doi).map(function (d) { return '<label class="f"><span><b>' + d.ten + ': ' + E(d.cu) + ' thành ' + E(d.moi) + '</b><div class="sub">' + E(d.cell.join(', ')) + '</div></span>' + (duyet ? '<input type="checkbox" data-d="' + d.i.join(',') + '" checked>' : '') + '</label>'; }).join('') + '</div>';
-  if (n.thieu) h += '<div class="box"><b>Cell cellfile thiếu</b><p class="sub">' + E(n.thieu) + '</p></div>'; if (n.ghi) h += '<div class="box"><b>Ghi chú của kỹ thuật viên</b><p class="sub">' + E(n.ghi) + '</p></div>';
+  if (n.thieu) h += '<div class="box"><b>Cell cellfile thiếu</b><p class="sub">' + E(n.thieu) + '</p></div>'; if (n.ghi) h += '<div class="box"><b>Ghi chú hiện trường</b><p class="sub">' + E(n.ghi) + '</p></div>';
   h += '<div class="box"><b>' + f.anh.length + ' ảnh</b><div class="al">' + f.anh.map(function (a) { return '<button data-p="' + a.stt + '"><img alt="' + E(a.nhan) + '"><span class="sub">' + E(a.nhan) + '</span></button>'; }).join('') + '</div></div>';
   if (duyet) h += '<div class="box"><b>Trả lời kỹ thuật viên</b><textarea id="xgh" rows="2" placeholder="Bắt buộc khi trả lại"></textarea><div class="btns">' + nut('xdu', 'Duyệt', 'p') + nut('xtr', 'Trả lại', 'r') + '</div></div>'; if (!ad && f.tt === 'tra') h += '<div class="btns">' + nut('xsu', 'Sửa và gửi lại', 'p') + '</div>';
   e.innerHTML = h;
@@ -251,7 +252,7 @@ async function xuat(tu, den) {
 function home() {
   var n = M.nguoi(), e = $('hql'), l = [], v = M.moi(), k = JSON.stringify([n, v]); if (e.dataset.k === k) return; e.dataset.k = k; var so = v ? '<i class="sl">' + v + '</i>' : '';
   if (!n || n.doi) l.push(['vao', n ? 'Đổi mật khẩu để bắt đầu' : 'Đăng nhập', 'Để audit trạm, gửi phiếu và nhận cellfile của tỉnh', '']);
-  else { if (n.vai === 'ktv') l.push(['audit', 'Audit trạm', 'So cellfile với thực tế, chụp ảnh, gửi admin tỉnh', ''], ['ds', 'Phiếu của tôi', v ? 'Admin đã trả lời ' + v + ' phiếu' : 'Phiếu audit và phiếu PAKH đã lập', so]); if (n.vai === 'admin') l.push(['ds', 'Phiếu gửi về', v ? v + ' phiếu chờ duyệt' : 'Không có phiếu chờ duyệt', so], ['nguoi', 'Kỹ thuật viên', 'Tạo và khoá tài khoản của tỉnh', ''], ['su', 'Lịch sử và Excel', 'Mọi thay đổi, xuất file cho hệ thống chung', '']); if (n.vai === 'chu') l.push(['nguoi', 'Admin các tỉnh', 'Tạo và khoá tài khoản admin', '']); l.push(['toi', n.ten, VAI[n.vai] + (n.tinh ? ', ' + n.tinh : ''), '']); }
+  else { if (n.vai === 'ktv') l.push(['audit', 'Audit trạm', 'So cellfile với thực tế, chụp ảnh, gửi admin tỉnh', ''], ['ds', 'Phiếu của tôi', v ? 'Admin đã trả lời ' + v + ' phiếu' : 'Phiếu audit và phiếu PAKH đã lập', so]); if (n.vai === 'admin') l.push(['audit', 'Audit trạm', 'So cellfile với thực tế, chụp ảnh, áp dụng ngay', ''], ['ds', 'Phiếu gửi về', v ? v + ' phiếu chờ duyệt' : 'Không có phiếu chờ duyệt', so], ['nguoi', 'Kỹ thuật viên', 'Tạo và khoá tài khoản của tỉnh', ''], ['su', 'Lịch sử và Excel', 'Mọi thay đổi, xuất file cho hệ thống chung', '']); if (n.vai === 'chu') l.push(['nguoi', 'Admin các tỉnh', 'Tạo và khoá tài khoản admin', '']); l.push(['toi', n.ten, VAI[n.vai] + (n.tinh ? ', ' + n.tinh : ''), '']); }
   e.innerHTML = l.map(function (x) { return '<button data-q="' + x[0] + '"><b>' + E(x[1]) + x[3] + '</b><span class="sub">' + E(x[2]) + '</span></button>'; }).join(''); e.querySelectorAll('button').forEach(function (b) { b.onclick = function () { if (b.dataset.q === 'ds') loc = M.la('admin') ? 'moi' : ''; mo(b.dataset.q); }; });
 }
 M.nghe(function (q) {

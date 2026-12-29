@@ -88,12 +88,20 @@ function parseCel(text) {
       pci: num(g(K.pci)), az: num(g(K.az)), bw: num(g(K.bw)) || 60, ant: g(K.ant), h: num(g(K.h)), tilt: num(g(K.tilt)), type: g(K.type), csht: g(K.csht), site: g(K.site)
     };
     c.band = bandOf(tech, c.arfcn) || bandOf(tech, c.ssb);
+    if (!c.band && tech === '4G') suyBang(c);
     cells.push(c);
   }
   if (!cells.length) throw new Error('File không có cell nào có toạ độ');
   return { tech: tech, cells: cells, skipped: skipped };
 }
 
+/* Cellfile trống EARFCN thì vẫn là trạm đang có, không được bỏ qua khi tính vùng phủ. Trạm VNP-4G phát L1800 (đơn vị đã xác nhận).
+   Trạm khác suy theo số sau chữ M trong tên cell, quy tắc này đúng với mọi cell có EARFCN trong cellfile; suy: 1 để giao diện ghi rõ. */
+function suyBang(c) {
+  if (/iot|(^|-)NB/i.test(c.name)) return;
+  if (/^VNP/i.test(c.name)) { c.band = 'L1800'; return; }
+  var x = /[A-Z](\d)\d(?:[-_][A-Z]{3})?$/.exec(c.name); c.band = x && { 4: 'L900', 5: 'L2100' }[x[1]] || 'L1800'; c.suy = 1;
+}
 /* ---------- Hình học ---------- */
 var R = 6371008.8, D = Math.PI / 180;
 function dist(a, b) {

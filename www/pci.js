@@ -12,12 +12,13 @@ function pause() { return new Promise(function (ok) { setTimeout(ok, 0); }); }
 function Pci(T, cells) {
   var self = this; this.T = T; this.all = cells.filter(function (c) { return !skip(c); });
   this.cells = this.all.filter(function (c) { return c.pci != null && fr(c) != null && c.az != null; });
+  this.phu = this.all.filter(function (c) { return c.band && c.az != null && (c.pci == null || fr(c) == null); });      // thiếu PCI hoặc tần số: vẫn tính vùng phủ, không soát PCI
   this.G = {}; this.K = {}; this.L = new Map(); this.V = new Map();
   this.cells.forEach(function (c, i) { c.tan = c.tech + '|' + fr(c); var k = Math.floor(c.lat * 10) + ',' + Math.floor(c.lon * 10); (self.G[k] = self.G[k] || []).push(c); (self.K[c.tan + '|' + c.pci] = self.K[c.tan + '|' + c.pci] || []).push(c); });
 }
 var P = Pci.prototype;
 P.around = function (p, m, f) {
-  var o = [], n = Math.ceil(m / 10500), y0 = Math.floor(p.lat * 10), x0 = Math.floor(p.lon * 10);
+  var o = f ? [] : this.phu.map(function (c) { return { c: c, d: C.dist(c, p) }; }).filter(function (x) { return x.d <= m; }), n = Math.ceil(m / 10500), y0 = Math.floor(p.lat * 10), x0 = Math.floor(p.lon * 10);
   for (var y = -n; y <= n; y++) for (var x = -n; x <= n; x++) (this.G[(y0 + y) + ',' + (x0 + x)] || []).forEach(function (c) { if (!f || c.tan === f) { var d = C.dist(c, p); if (d <= m) o.push({ c: c, d: d }); } });
   return o;
 };
