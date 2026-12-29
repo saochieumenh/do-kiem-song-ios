@@ -24,20 +24,21 @@ function clear() { X.lop(null); heat.remove(); marks.remove(); marks.clearLayers
 function title(x) { return x.xa + (X.place ? (function (p) { return p && p.slice(-x.xa.length) !== x.xa ? ', ' + p.charAt(0).toLowerCase() + p.slice(1) : ''; })(X.place(x)) : ''); }
 function why(x) {
   var s = 'Khoảng ' + tron(x.pop) + ' dân thiếu sóng 4G' + (x.hole >= 50 ? ', trong đó ' + tron(x.hole) + ' dân gần như không có sóng' : '') + '.';
-  if (x.near) s += ' Trạm gần nhất ' + X.shortName(x.near.c) + ' cách ' + km(x.near.d) + (x.block ? ', bị điểm cao ' + x.block.z + ' m che' : '') + '.';
+  if (x.near) s += ' Trạm gần nhất ' + X.shortName(x.near.c) + ' cách ' + km(x.near.d) + (x.block ? '. Đồi cách trạm này ' + km(x.block.d) + ' che sóng, đỉnh ' + X.cao(x.block.dz) + ' chân trạm, nhô lên ' + x.block.over + ' m so với đường truyền thẳng' : '') + '.';
   return s + (x.meas ? ' Đã có số đo thật ở ' + x.meas + ' ô.' : '');
 }
 function sec(s) { return s.sec.map(function (q) { return q.az + '°'; }).join(', ').replace(/, ([^,]*)$/, ' và $1'); }
+function dat(s) { return s.dz == null ? '' : ', mặt đất ' + X.cao(s.dz) + ' chân trạm ' + X.shortName(s.link.c); }
 function cotD(s) {
   var t = Math.round((s.thap || 0) * 100);
-  return s.h === 18 ? 'Cột remote sector 18 m, L900 và L1800, mặt đất cao ' + s.z + ' m. ' + (t >= 100 ? 'Cột này phủ số dân bằng cột macro 36 m' : 'Cột này phủ được ' + t + '% số dân so với cột macro 36 m') + ' nên chọn loại nhỏ để giảm chi phí.'
-    : 'Cột macro 36 m, L900 và L1800, mặt đất cao ' + s.z + ' m. ' + (t >= 80 ? 'Cột 18 m cũng đủ phủ, nhưng không có trạm gốc nào trong 10 km để kéo quang làm remote sector.' : 'Cột 18 m chỉ phủ được ' + t + '% số dân so với cột này.');
+  return s.h === 18 ? 'Cột remote sector 18 m, lắp 4G L1800' + dat(s) + '. ' + (t >= 100 ? 'Cột này phủ số dân bằng cột macro 36 m' : 'Cột này phủ được ' + t + '% số dân so với cột macro 36 m') + ' nên chọn loại nhỏ để giảm chi phí.'
+    : 'Cột macro 36 m, lắp 4G L1800' + dat(s) + '. ' + (t >= 80 ? 'Cột 18 m cũng đủ phủ, nhưng không có trạm gốc nào trong 10 km để kéo quang làm remote sector.' : 'Cột 18 m chỉ phủ được ' + t + '% số dân so với cột này.');
 }
 function secD(s) { return ' Đề xuất ' + s.sec.length + ' sector hướng ' + sec(s) + ', phủ lần lượt khoảng ' + s.sec.map(function (q) { return tron(q.pop); }).join(', ').replace(/, ([^,]*)$/, ' và $1') + ' dân, tính cả dân đang có sóng gần trạm. Búp chính hướng vào ' + Math.round(s.trong * 100) + '% số dân trong 1,2 km.'; }
 function todo(x) {
   var a = [], s = x.site;
   if (x.alt) a.push({ t: 'Lắp thêm L900 tại trạm ' + X.shortName(x.alt.c), d: 'Trạm cách ' + km(x.alt.d) + ' chưa có băng tần thấp. Theo tính toán, lắp thêm sẽ phủ được ' + Math.round(x.alt.share * 100) + '% số dân này mà không cần dựng cột mới.' });
-  if (s.co) a.push({ t: 'Lắp 4G tại trạm có sẵn ' + X.shortName(s.co), d: 'Trạm này trong cellfile chỉ có ' + s.co.tech + ', chưa có 4G. Lắp L900 và L1800 ở độ cao ' + s.h + ' m phủ được khu này mà không cần dựng cột mới.' + secD(s) + ' Toạ độ ' + s.lat.toFixed(5) + ', ' + s.lon.toFixed(5) + '.' });
+  if (s.co) a.push({ t: 'Lắp 4G tại trạm có sẵn ' + X.shortName(s.co), d: 'Trạm này trong cellfile chỉ có ' + s.co.tech + ', chưa có 4G. Lắp L1800 ở độ cao ' + s.h + ' m phủ được khu này mà không cần dựng cột mới.' + secD(s) + ' Toạ độ ' + s.lat.toFixed(5) + ', ' + s.lon.toFixed(5) + '.' });
   else a.push({ t: 'Xây trạm mới tại ' + s.lat.toFixed(5) + ', ' + s.lon.toFixed(5), d: cotD(s) + ' Có khoảng ' + tron(s.near) + ' dân trong 300 m quanh trạm.' + X.cho(s) + secD(s) + (s.link ? ' Trạm có sẵn gần nhất để nối truyền dẫn là ' + X.shortName(s.link.c) + ', cách ' + km(s.link.d) + ' đường chim bay.' : '') + (x.plan ? ' Cách vị trí số ' + x.plan.n + ' (' + x.plan.xa + ') trong danh sách 40 trạm đề xuất 2027 ' + km(x.plan.d) + '.' : '') + ' Cần khảo sát mặt bằng, điểm đấu điện và tuyến cáp.' });
   if (!x.meas) a.push({ t: 'Đo xác nhận trước khi đầu tư', d: 'Ghi log một vòng qua khu dân cư này rồi tính lại. App sẽ dùng số đo thật thay cho số ước tính.' });
   return a;
@@ -51,6 +52,7 @@ function render() {
   if (den && !busy) {
     var s = den.sum, l = den.items.filter(function (x) { return !lv || x.level === lv; }), dem = [0, 0, 0, 0]; den.items.forEach(function (x) { dem[x.level]++; });
     h += '<h2>' + den.items.length + ' điểm đen</h2><p class="sub">Cả tỉnh ước tính ' + tron(s.hole) + ' dân gần như không có 4G và ' + tron(s.weak) + ' dân sóng yếu, trên ' + tron(s.tot) + ' dân.' + (s.le >= 100 ? ' Khoảng ' + tron(s.le) + ' dân ở rải rác, không có cụm dân gần đường để đặt trạm nên không đưa vào danh sách.' : '') + (s.meas ? ' Khu có log đã đo chiếm ' + tron(s.meas) + ' dân.' : '') + '</p>';
+    if (den.ds.length > 50) h += '<div class="btns"><button class="b" id="dmo">' + (mo ? 'Thu gọn còn 50 điểm' : 'Mở rộng ra ' + den.ds.length + ' điểm') + '</button></div>';
     h += '<div class="chips"><button data-v="0" class="' + (lv ? '' : 'on') + '">Tất cả</button>' + [1, 2, 3].filter(function (k) { return dem[k]; }).map(function (k) { return '<button data-v="' + k + '" class="' + (lv === k ? 'on' : '') + '"><i style="background:' + MAU[k] + '"></i>' + CHU[k] + ' ' + dem[k] + '</button>'; }).join('') + '</div>';
     l.slice(0, more).forEach(function (x) { var i = den.items.indexOf(x); h += '<button class="box oi" data-d="' + i + '"><span class="ot" style="color:' + MAU[x.level] + '">Ưu tiên ' + (i + 1) + ' · ' + CHU[x.level] + '</span><b>' + E(title(x)) + '</b><span class="sub">' + E(why(x)) + '</span><span class="oa">' + E(todo(x)[0].t) + '</span></button>'; });
     if (l.length > more) h += '<div class="btns"><button class="b" id="dmore">Xem thêm ' + (l.length - more) + ' điểm</button></div>';
@@ -59,9 +61,11 @@ function render() {
   o.innerHTML = h; $('dgo').onclick = go; if ($('dlog')) $('dlog').onchange = function () { dung = this.checked; };
   o.querySelectorAll('[data-v]').forEach(function (e) { e.onclick = function () { lv = +e.dataset.v; more = 30; render(); }; });
   o.querySelectorAll('[data-d]').forEach(function (e) { e.onclick = function () { show(+e.dataset.d); }; });
+  if ($('dmo')) $('dmo').onclick = function () { mo = !mo; den.chon(mo ? 100 : 50); clear(); lv = 0; more = 30; render(); };
   if ($('dmap')) $('dmap').onclick = all; if ($('dmore')) $('dmore').onclick = function () { more += 30; render(); };
   if ($('dkm')) { $('dkm').onclick = function () { X.N.save('diem_den_' + stamp() + '.kmz', kml()); }; $('dcs').onclick = function () { X.N.save('diem_den_' + stamp() + '.csv', csv()); }; }
 }
+var mo = false;      // đang mở rộng ra 100 điểm
 function stamp() { return C.stamp(Date.now()).slice(0, 16).replace(/[-:]/g, '').replace(' ', '_'); }
 function st(t) { var e = $('dst'); if (e) e.textContent = t; }
 async function go() {
@@ -72,7 +76,7 @@ async function go() {
     if (!X.S.cells.some(function (c) { return c.tech === '4G'; })) throw new Error('Chưa có cellfile 4G. Hãy nhập file .CEL trong Cài đặt.');
     if (dung) for (var f of logs()) { n += f.size; if (n > 30e6) break; st('Đang đọc log ' + f.name.replace(/\.jsonl$/, '')); try { log = log.concat(await X.readLog(f.name, 0, true)); } catch (e) { } }
     await MapData.load([], 0);
-    den = await new window.Den(T, xa, X.S.cells, { planned: X.planned(), log: log, road: MapData.road, prep: function (p) { return MapData.load([p], 2900); } }).run(st); lv = 0; more = 30;
+    den = await new window.Den(T, xa, X.S.cells, { planned: X.planned(), log: log, road: MapData.road, prep: function (p) { return MapData.load([p], 2900); } }).run(st); if (mo) den.chon(100); lv = 0; more = 30;
   } catch (e) { X.toast(e.message || 'Không tính được'); }
   MapData.free(); busy = false; render();
 }
@@ -101,8 +105,8 @@ function show(i, stay) {
 
 function q(v) { v = String(v == null ? '' : v); if (/^[=+@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 function csv() {
-  var r = [['Ưu tiên', 'Nhóm', 'Xã', 'Nơi', 'Vĩ độ trạm', 'Kinh độ trạm', 'Dân thiếu sóng', 'Trong đó gần như mất sóng', 'Mức thu trung vị ước tính (dBm)', 'Trạm gần nhất', 'Khoảng cách (m)', 'Điểm cao che (m)', 'Loại cột', 'Độ cao cột (m)', 'Số sector', 'Azimuth sector 1', 'Azimuth sector 2', 'Azimuth sector 3', 'Dân trong 1,2 km nằm trong búp chính (%)', 'Dân trong 300 m quanh trạm', 'Đường gần trạm', 'Nối truyền dẫn từ trạm', 'Cách (m, chim bay)', 'Gần vị trí đề xuất 2027 số', 'Phương án lắp thêm L900', 'Lắp 4G tại trạm có sẵn', 'Đã có số đo']];
-  den.items.forEach(function (x, i) { r.push([i + 1, CHU[x.level].slice(-1), x.xa, X.place ? X.place(x) : '', x.lat.toFixed(6), x.lon.toFixed(6), x.pop, x.hole, x.lvl, x.near ? X.shortName(x.near.c) : '', x.near ? Math.round(x.near.d) : '', x.block ? x.block.z : '', x.site.loai || 'Cột có sẵn', x.site.h, x.site.sec.length, x.site.sec[0].az, x.site.sec[1].az, x.site.sec[2] ? x.site.sec[2].az : '', Math.round(x.site.trong * 100), x.site.near, x.site.road ? x.site.road.name || x.site.road.cls : '', x.site.link ? X.shortName(x.site.link.c) : '', x.site.link ? Math.round(x.site.link.d) : '', x.plan ? x.plan.n : '', x.alt ? X.shortName(x.alt.c) : '', x.site.co ? X.shortName(x.site.co) : '', x.meas ? 'Có' : 'Chưa']); });
+  var r = [['Ưu tiên', 'Nhóm', 'Xã', 'Nơi', 'Vĩ độ trạm', 'Kinh độ trạm', 'Dân thiếu sóng', 'Trong đó gần như mất sóng', 'Mức thu trung vị ước tính (dBm)', 'Trạm gần nhất', 'Khoảng cách (m)', 'Đỉnh đồi che so với chân trạm gần nhất (m)', 'Đồi nhô lên đường truyền thẳng (m)', 'Băng tần đề xuất', 'Loại cột', 'Độ cao cột (m)', 'Mặt đất so với chân trạm gần nhất (m)', 'Số sector', 'Azimuth sector 1', 'Azimuth sector 2', 'Azimuth sector 3', 'Dân trong 1,2 km nằm trong búp chính (%)', 'Dân trong 300 m quanh trạm', 'Đường gần trạm', 'Nối truyền dẫn từ trạm', 'Cách (m, chim bay)', 'Gần vị trí đề xuất 2027 số', 'Phương án lắp thêm L900', 'Lắp 4G tại trạm có sẵn', 'Đã có số đo']];
+  den.items.forEach(function (x, i) { r.push([i + 1, CHU[x.level].slice(-1), x.xa, X.place ? X.place(x) : '', x.lat.toFixed(6), x.lon.toFixed(6), x.pop, x.hole, x.lvl, x.near ? X.shortName(x.near.c) : '', x.near ? Math.round(x.near.d) : '', x.block ? x.block.dz : '', x.block ? x.block.over : '', 'L1800', x.site.loai || 'Cột có sẵn', x.site.h, x.site.dz == null ? '' : x.site.dz, x.site.sec.length, x.site.sec[0].az, x.site.sec[1].az, x.site.sec[2] ? x.site.sec[2].az : '', Math.round(x.site.trong * 100), x.site.near, x.site.road ? x.site.road.name || x.site.road.cls : '', x.site.link ? X.shortName(x.site.link.c) : '', x.site.link ? Math.round(x.site.link.d) : '', x.plan ? x.plan.n : '', x.alt ? X.shortName(x.alt.c) : '', x.site.co ? X.shortName(x.site.co) : '', x.meas ? 'Có' : 'Chưa']); });
   return '\uFEFF' + r.map(function (l) { return l.map(q).join(','); }).join('\r\n') + '\r\n';
 }
 function kml() {

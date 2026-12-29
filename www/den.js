@@ -3,7 +3,9 @@
 (function (root) {
 'use strict';
 var C = root.Core, O = root.Opt, WEAK = O.WEAK, HOLE = O.HOLE, GOAL = O.GOAL, LOW = { L700: 1, L900: 1 };
-var REMOTE = 18, MACRO = 36, DU = 0.8, XA = 10000;      // hai loại cột VNPT đang xây; cột 18 m phủ được từ 80% số dân so với cột 36 m thì chọn 18 m; remote sector cần trạm gốc trong 10 km để kéo quang
+var REMOTE = 18, MACRO = 36, DU = 0.8, XA = 10000;      // hai loại cột đang dùng; cột 18 m phủ được từ 80% số dân so với cột 36 m thì chọn 18 m; remote sector cần trạm gốc trong 10 km để kéo quang
+var TOP = 50;                // mặc định lấy 50 điểm nhiều dân thiếu sóng nhất, người dùng mở rộng được ra 100
+var BAND = 'L1800';           // trạm mới lắp 4G L1800, vùng phủ và hướng sector tính theo băng này
 var MD = 900, MUC = 65;      // bán kính vẽ cánh sóng (m) và độ rộng búp sóng của sector đề xuất
 function med(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[a.length >> 1] : null; }
 
@@ -72,8 +74,10 @@ P.run = async function (tick) {
   }
   this.items.sort(function (a, b) { return b.w - a.w; });
   this.items.forEach(function (x) { x.level = x.w >= 1000 ? 1 : x.w >= 500 ? 2 : 3; });
-  return this;
+  this.ds = this.items; return this.chon(TOP);
 };
+/* Lấy n điểm đầu danh sách; số thứ tự không đổi khi mở rộng hay thu gọn. */
+P.chon = function (n) { this.items = this.ds.slice(0, n); return this; };
 P.around = function (p, m) {
   var o = [], c0 = this.idx(p), r0 = Math.floor(c0 / this.nc), q0 = c0 % this.nc, d = Math.ceil(m / 111320 / this.s * 1.05);
   for (var y = Math.max(0, r0 - d); y <= Math.min(this.nr - 1, r0 + d); y++) for (var x = Math.max(0, q0 - d); x <= Math.min(this.nc - 1, q0 + d); x++) { var i = y * this.nc + x; if (this.W[i] > 0) { var q = this.pos(i); if (C.dist(p, q) <= m) { q.i = i; q.w = this.W[i]; o.push(q); } } }
@@ -83,18 +87,18 @@ P.place = async function (i0, R) {
   var self = this, T = this.T, W = this.W, core = this.around(this.pos(i0), R), sw = 0, la = 0, lo = 0; core.forEach(function (q) { sw += q.w; la += q.lat * q.w; lo += q.lon * q.w; });
   var c0 = { lat: la / sw, lon: lo / sw }, tgt = this.around(c0, 5000).sort(function (a, b) { return b.w - a.w; }).slice(0, 160), best = null;
   if (this.o.prep) await this.o.prep(c0);
-  var cs = T.spots(c0, 2500, this.o.road, 60); this.trong.forEach(function (c) { if (C.dist(c, c0) <= 2500) cs.push({ lat: c.lat, lon: c.lon, near: T.people(c, 300), co: c }); });
+  var cs = T.spots(c0, 2500, this.o.road, 100); this.trong.forEach(function (c) { if (C.dist(c, c0) <= 2500) cs.push({ lat: c.lat, lon: c.lon, near: T.people(c, 300), co: c }); });
   function gain(p, h, band) { var g = 0, s = []; tgt.forEach(function (q) { var l = O.link(T, p, h, band, q); if (l.rx + O.pattern(l, band, null, 3) + self.g >= GOAL) { g += q.w; s.push(q); } }); return { g: g, s: s }; }
   function gan(p) { var g = 0; tgt.forEach(function (q) { if (C.dist(p, q) <= 1000) g += q.w; }); return g; }
   cs.forEach(function (p) {
     if (!T.has(p) || self.near(p, 500).length || (!p.co && self.cot.some(function (c) { return Math.abs(c.lat - p.lat) < 0.005 && C.dist(c, p) <= 500; }))) return;
-    var g = p.co ? gain(p, p.co.h > 3 ? p.co.h : 30, 'L900').g : Math.max(gain(p, REMOTE, 'L900').g, DU * gain(p, MACRO, 'L900').g), sc = g * (0.15 + 0.85 * Math.min(1, p.near / 350)) * (0.75 + 0.25 * Math.min(1, gan(p) / 300)) * (p.co ? 1.2 : self.duong(p)); if (!best || sc > best.sc) best = { sc: sc, g: g, p: p };      // ưu tiên chỗ đông dân, sát đường chính và nằm ngay trong khu thiếu sóng
+    var g = p.co ? gain(p, p.co.h > 3 ? p.co.h : 30, BAND).g : Math.max(gain(p, REMOTE, BAND).g, DU * gain(p, MACRO, BAND).g), sc = g * (0.15 + 0.85 * Math.min(1, p.near / 350)) * (0.75 + 0.25 * Math.min(1, gan(p) / 300)) * (p.co ? 1.2 : self.duong(p)); if (!best || sc > best.sc) best = { sc: sc, g: g, p: p };      // ưu tiên chỗ đông dân, sát đường chính và nằm ngay trong khu thiếu sóng
   });
   function drop() { core.forEach(function (q) { if (C.dist(q, c0) < 900) { self.sum.le += T.pop[q.i] * T.pop[q.i] / 16; W[q.i] = 0; } }); if (core.length) W[i0] = 0; return null; }
   if (!best || best.g < 100) return drop();
   var h = MACRO, r, u, thap = null, goc = this.near(best.p, XA)[0];
-  if (best.p.co) { h = best.p.co.h > 3 ? best.p.co.h : 30; r = gain(best.p, h, 'L900'); }
-  else { r = gain(best.p, MACRO, 'L900'); u = gain(best.p, REMOTE, 'L900'); thap = r.g ? Math.min(1, u.g / r.g) : 1; if (goc && thap >= DU) { h = REMOTE; r = u; } }
+  if (best.p.co) { h = best.p.co.h > 3 ? best.p.co.h : 30; r = gain(best.p, h, BAND); }
+  else { r = gain(best.p, MACRO, BAND); u = gain(best.p, REMOTE, BAND); thap = r.g ? Math.min(1, u.g / r.g) : 1; if (goc && thap >= DU) { h = REMOTE; r = u; } }
   if (r.g < 100) return drop();
   var huong = this.huong(best.p, h, r.s); r = { g: huong.g, s: huong.s }; if (r.g < 100) return drop();
   // Trạm sẵn có gần đó chưa có băng thấp: lắp thêm L900 đã đủ chưa
@@ -107,8 +111,8 @@ P.place = async function (i0, R) {
   var w = r.g, sx = 0, sy = 0, pk = r.s[0]; r.s.forEach(function (q) { sx += q.lat * q.w; sy += q.lon * q.w; }); var cen = { lat: sx / w, lon: sy / w }, os = this.own[this.idx(best.p)]; r.s.forEach(function (q) { if (C.dist(q, cen) < C.dist(pk, cen)) pk = q; });
   var xa = Object.keys(my).sort(function (a, b) { return my[b] - my[a]; }), nb = this.near(best.p, 60000)[0], site = { sec: huong.sec, trong: huong.trong, thap: thap, loai: best.p.co ? '' : h === REMOTE ? 'Remote sector 18 m' : 'Macro 36 m', co: best.p.co || null, lat: best.p.lat, lon: best.p.lon, h: h, z: Math.round(T.at(best.p.lat, best.p.lon)), near: best.p.near, road: best.p.road }, kh = null, blk = null;
   (this.o.planned || []).forEach(function (q) { var d = C.dist(q, site); if (d <= 3000 && (!kh || d < kh.d)) kh = { n: q.n, xa: q.xa, d: d }; });
-  var nx = this.near(site, 60000)[0]; if (nx) site.link = { c: nx.s.cells[0], d: nx.d };
-  if (nb) { var c = nb.s.cells.slice().sort(function (a, b) { function g(q) { return q.az == null ? 90 : C.angDiff(C.bearing(nb.s, pk), q.az); } return g(a) - g(b); })[0], hh = c.h > 3 ? c.h : 30, l = O.link(T, c, hh, c.band, pk); nb = { c: c, d: C.dist(c, best.p) }; if (l.ob.i >= 0 && l.ob.loss >= 3) { var pr = T.profile(c, pk)[l.ob.i]; blk = { d: pr.d, z: Math.round(pr.z) }; } }
+  var nx = this.near(site, 60000)[0]; if (nx) { site.link = { c: nx.s.cells[0], d: nx.d }; if (T.has(nx.s)) site.dz = site.z - Math.round(T.at(nx.s.lat, nx.s.lon)); }
+  if (nb) { var c = nb.s.cells.slice().sort(function (a, b) { function g(q) { return q.az == null ? 90 : C.angDiff(C.bearing(nb.s, pk), q.az); } return g(a) - g(b); })[0], hh = c.h > 3 ? c.h : 30, l = O.link(T, c, hh, c.band, pk); nb = { c: c, d: C.dist(c, best.p) }; if (l.ob.i >= 0 && l.ob.loss >= 3) { var pr = T.profile(c, pk)[l.ob.i]; blk = { d: pr.d, dz: Math.round(pr.z - T.at(c.lat, c.lon)), over: Math.max(1, Math.round(l.ob.over)) }; } }
   return { w: Math.round(w), pop: Math.round(pp), hole: Math.round(ph), lat: site.lat, lon: site.lon, xa: this.xa.ten[(os || xa[0]) - 1], xa2: xa.filter(function (k) { return +k !== +(os || xa[0]) && my[k] > pp * 0.2; }).map(function (k) { return self.xa.ten[k - 1]; }), site: site, plan: kh, near: nb, block: blk, lvl: med(r.s.map(function (q) { return self.lv[q.i]; })), cells: cell, meas: lost,
     alt: alt && alt.g >= w * 0.6 ? { c: alt.c, d: alt.d, share: alt.g / w } : null };
 };
@@ -120,7 +124,7 @@ P.huong = function (p, h, s) {
   var self = this, T = this.T, l = s.map(function (q) { return { q: q, w: q.w, bad: 1 }; }), c0 = this.idx(p), d = Math.ceil(2000 / 111320 / this.s * 1.05), co = {}, H = new Float64Array(72), V = new Float64Array(360), k, a, b, c, g, i; s.forEach(function (q) { co[q.i] = 1; });
   for (var y = -d; y <= d; y++) for (var x = -d; x <= d; x++) { i = c0 + y * this.nc + x; if (i < 0 || i >= T.pop.length || !T.pop[i] || co[i]) continue; var q = this.pos(i); if (C.dist(p, q) <= 2000) l.push({ q: q, w: T.pop[i] * T.pop[i] / 64 }); }
   l.forEach(function (t) {
-    t.k = O.link(T, p, h, 'L900', t.q); var xa = Math.max(0, Math.min(1, (t.k.rx - GOAL + 4) / 10)), v = T.pop[self.idx(t.q)]; v = v * v / 16;
+    t.k = O.link(T, p, h, BAND, t.q); var xa = Math.max(0, Math.min(1, (t.k.rx - GOAL + 4) / 10)), v = T.pop[self.idx(t.q)]; v = v * v / 16;
     for (var y = -1; y <= 1; y++) for (var x = -1; x <= 1; x++) { var q = { lat: t.q.lat + y * self.s / 3, lon: t.q.lon + x * self.s / 3 }, m = C.dist(p, q), z = C.bearing(p, q); if (m < 80) continue; H[Math.floor(z / 5) % 72] += t.w / 9 * xa * (m <= 1200 ? 1 : 0.5); if (m <= 1200) V[Math.floor(z) % 360] += v / 9; }
   });
   function trong(o) { return o <= 25 ? 1 : o >= 65 ? 0 : (65 - o) / 40; }
@@ -130,7 +134,7 @@ P.huong = function (p, h, s) {
   var tong = 0, vao = 0, A; for (i = 0; i < 72; i++) tong += H[i]; A = (b3.g - b2.g < tong * (b2.g < tong * 0.7 ? 0.1 : 0.15) ? b2 : b3).a; tong = 0;
   for (i = 0; i < 360; i++) { tong += V[i]; if (A.some(function (a) { return C.angDiff(i + 0.5, a * 10) <= MUC / 2; })) vao += V[i]; }
   var sec = A.map(function (a) { return { az: a * 10, pop: 0, bw: MUC, r: MD }; }), ph = [], w = 0;
-  l.forEach(function (t) { var k = 0, e = A.map(function (a) { return t.k.rx + O.pattern(t.k, 'L900', a * 10, 3) + self.g; }); e.forEach(function (v, j) { if (v > e[k]) k = j; }); if (e[k] < GOAL) return; sec[k].pop += T.pop[self.idx(t.q)] * T.pop[self.idx(t.q)] / 16; if (t.bad) { ph.push(t.q); w += t.q.w; } });
+  l.forEach(function (t) { var k = 0, e = A.map(function (a) { return t.k.rx + O.pattern(t.k, BAND, a * 10, 3) + self.g; }); e.forEach(function (v, j) { if (v > e[k]) k = j; }); if (e[k] < GOAL) return; sec[k].pop += T.pop[self.idx(t.q)] * T.pop[self.idx(t.q)] / 16; if (t.bad) { ph.push(t.q); w += t.q.w; } });
   sec.forEach(function (x) { x.pop = Math.round(x.pop); }); return { sec: sec, s: ph, g: w, trong: tong ? vao / tong : 1 };
 };
 root.Den = Den; if (typeof module !== 'undefined') module.exports = Den;

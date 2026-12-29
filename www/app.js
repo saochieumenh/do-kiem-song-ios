@@ -83,6 +83,7 @@ function chamCanh(s, c, e) {
   }).sort(function (a, b) { return (a === c ? 0 : RAD[a.band] || 1) - (b === c ? 0 : RAD[b.band] || 1); });
   cellSheet(s, c, l);
 }
+function cao(d) { return Math.abs(d) < 2 ? 'ngang với' : (d > 0 ? 'cao hơn ' : 'thấp hơn ') + Math.abs(d) + ' m so với'; }      // chênh cao so với chân trạm
 function shortName(c) { return c.name.replace(/^[345]G[-_]/i, '').replace(/[-_][A-Z]{3}$/, '').replace(/[A-Z]\d\d$/, ''); }
 map.on('moveend', function () { drawSites(true); });
 map.on('dragstart', function () { P.follow = false; $('bMe').classList.remove('on'); });
@@ -579,7 +580,7 @@ function legend() {      // bấm để đổi cách tô vết đo: mức thu ho
   $('legend').querySelectorAll('button').forEach(function (b, i) { b.onclick = function () { P.nhieu = !!i; save(); legend(); renderCard(); }; });
 }
 legend();
-var XO = { $: $, N: N, S: S, map: map, base: base, km: km, toast: toast, readFile: readFile, readLog: readLog, ND: ND, luuNd: luuNd, sanSang: function () { return daMo; }, veLog: function () { var a = document.activeElement; if ($('p-log').classList.contains('on') && tabLog === 'may' && !$('xhy') && !(a && a.tagName === 'INPUT' && $('logs').contains(a))) giuLog(); }, tenLog: tenLog, tenLogs: tenLogs, sheet: sheet, closeSheet: closeSheet, page: page, shortName: shortName, sectorPts: sectorPts, unfollow: function () { P.follow = false; $('bMe').classList.remove('on'); } };
+var XO = { $: $, cao: cao, N: N, S: S, map: map, base: base, km: km, toast: toast, readFile: readFile, readLog: readLog, ND: ND, luuNd: luuNd, sanSang: function () { return daMo; }, veLog: function () { var a = document.activeElement; if ($('p-log').classList.contains('on') && tabLog === 'may' && !$('xhy') && !(a && a.tagName === 'INPUT' && $('logs').contains(a))) giuLog(); }, tenLog: tenLog, tenLogs: tenLogs, sheet: sheet, closeSheet: closeSheet, page: page, shortName: shortName, sectorPts: sectorPts, unfollow: function () { P.follow = false; $('bMe').classList.remove('on'); } };
 var opt = OptUI(XO);
 XO.terrain = opt.terrain; XO.planned = opt.planned; XO.place = opt.place; XO.cho = opt.cho; XO.stamp = opt.stamp; XO.csv = opt.csv; XO.huong = huong; XO.toiUu = opt.phanTich; XO.startRec = startRec; XO.stopRec = stopRec; XO.dongLog = dongLog;
 XO.bao = bao; XO.baoCao = BaoCao(XO);

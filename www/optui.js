@@ -21,7 +21,7 @@ function note(c) { return O.moran(c) ? ' Đây là cell dùng chung với MobiFo
 /* Lý do địa hình: đồi nào chắn giữa trạm và vùng yếu. */
 function block(c, p) {
   var res = { T: dia }; if (!res.T || !res.T.has(p)) return null; var h = c.h > 3 ? c.h : 30, l = O.link(res.T, c, h, c.band, p); if (l.ob.i < 0 || l.ob.loss < 3) return null;
-  var pr = res.T.profile(c, p), q = pr[l.ob.i]; return { d: q.d, z: Math.round(q.z), over: Math.round(l.ob.over), loss: Math.round(l.ob.loss) };
+  var pr = res.T.profile(c, p), q = pr[l.ob.i]; return { d: q.d, dz: Math.round(q.z - res.T.at(c.lat, c.lon)), over: Math.round(l.ob.over), loss: Math.round(l.ob.loss) };
 }
 function options(x) {        // danh sách việc cần làm, theo thứ tự nên thử
   var a = [], f = x.fix;
@@ -39,7 +39,7 @@ function options(x) {        // danh sách việc cần làm, theo thứ tự n�
     if (f.site) {
       var s = f.site, m = s.plan ? 'Gần vị trí số ' + s.plan.n + ' (' + s.plan.xa + ') trong danh sách 40 trạm đề xuất 2027. ' : '';
       a.push({ t: (s.small ? 'Lắp trạm nhỏ hoặc bộ lặp sóng' : 'Xây trạm mới') + ' tại ' + s.lat.toFixed(5) + ', ' + s.lon.toFixed(5), site: s,
-        d: (f.plan ? '' : f.tried ? 'Chỉnh tilt, azimuth hoặc thêm L900 ở các trạm trong 9 km không đủ phủ vùng này. ' : 'Không có trạm nào trong 9 km. ') + m + (s.h === 18 ? 'Cột remote sector 18 m, ' : s.h === 36 ? 'Cột macro 36 m, ' : 'Cột ' + s.h + ' m, ') + (s.band === 'L900' ? 'L900 và L1800' : 'L1800') + (s.z != null ? ', mặt đất cao ' + s.z + ' m' : '') + '.' + gain(s) + (s.pop2 != null ? ' Khoảng ' + s.pop2 + ' dân trong bán kính 2 km quanh trạm.' : '') + (s.dan === false ? ' Quanh đây không có cụm dân cư, vị trí chỉ được chọn sát đường.' : cho(s)) + (s.pop2 != null && s.pop2 < 100 ? ' Nơi này rất ít dân, chỉ nên làm khi tuyến đường quan trọng.' : '') + (s.used > 1 ? ' Vị trí này dùng chung cho ' + s.used + ' vùng yếu.' : '') + ' Cần khảo sát mặt bằng, nguồn điện và truyền dẫn.' });
+        d: (f.plan ? '' : f.tried ? 'Chỉnh tilt, azimuth hoặc thêm L900 ở các trạm trong 9 km không đủ phủ vùng này. ' : 'Không có trạm nào trong 9 km. ') + m + (s.h === 18 ? 'Cột remote sector 18 m, ' : s.h === 36 ? 'Cột macro 36 m, ' : 'Cột ' + s.h + ' m, ') + (s.band === 'L900' ? 'L900 và L1800' : 'L1800') + (s.z != null && s.near && res.T.has(s.near.c) ? ', mặt đất ' + X.cao(s.z - Math.round(res.T.at(s.near.c.lat, s.near.c.lon))) + ' chân trạm ' + X.shortName(s.near.c) : '') + '.' + gain(s) + (s.pop2 != null ? ' Khoảng ' + s.pop2 + ' dân trong bán kính 2 km quanh trạm.' : '') + (s.dan === false ? ' Quanh đây không có cụm dân cư, vị trí chỉ được chọn sát đường.' : cho(s)) + (s.pop2 != null && s.pop2 < 100 ? ' Nơi này rất ít dân, chỉ nên làm khi tuyến đường quan trọng.' : '') + (s.used > 1 ? ' Vị trí này dùng chung cho ' + s.used + ' vùng yếu.' : '') + ' Cần khảo sát mặt bằng, nguồn điện và truyền dẫn.' });
     }
     if (!a.length) a.push({ t: 'Cần khảo sát tại chỗ', d: 'Chưa tìm được phương án nào phủ được ít nhất 30% vùng này, kể cả trạm mới trong bán kính 2,5 km.' });
   } else if (x.type === 'cross') {
@@ -58,7 +58,7 @@ function why(x) {
   if (x.type === 'hole' || x.type === 'weak') {
     s.push((x.size > 60 ? 'Dài khoảng ' + km(x.size) + ', ' : '') + (x.lvl == null ? 'mất sóng 4G' : 'trung vị ' + x.lvl + ' dBm') + (x.lvl != null && x.lost > 0.05 ? ', ' + pc(x.lost) + ' chỗ mất 4G' : '') + (x.srv.length ? ', đang bắt ' + x.srv.slice(0, 2).map(function (c) { return c.name; }).join(' và ') : '') + '.');
     var c = x.srv[0] && x.srv[0].az != null ? x.srv[0] : x.fix.top && x.fix.top.c, b = c && block(c, p);
-    if (b) s.push('Giữa trạm ' + X.shortName(c) + ' và đây có điểm cao ' + b.z + ' m, cách trạm ' + km(b.d) + ', vượt tầm nhìn thẳng ' + Math.max(1, b.over) + ' m.');
+    if (b) s.push('Giữa trạm ' + X.shortName(c) + ' và đây có đồi che, cách trạm ' + km(b.d) + ', đỉnh ' + X.cao(b.dz) + ' chân trạm, nhô lên đường truyền thẳng ' + Math.max(1, b.over) + ' m.');
     else if (c) { var d = C.dist(c, p); s.push('Không bị địa hình chắn' + (d > 2500 ? ', chủ yếu do trạm xa ' + km(d) + '.' : '. Cách trạm ' + X.shortName(c) + ' ' + km(d) + '.')); }
     if (x.pop) s.push('Khoảng ' + x.pop + ' dân quanh đây.');
   } else if (x.type === 'cross') x.pairs.forEach(function (q) { s.push('Trước mặt ' + q.want.name + ' (azimuth ' + q.want.az + '°) máy lại bắt ' + q.got.name + ' (azimuth ' + q.got.az + '°) ở ' + q.b.length + '/' + q.n + ' ô đo.'); });
