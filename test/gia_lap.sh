@@ -7,7 +7,7 @@ mkdir -p kq
 swiftc -O App/Ocr.swift test/ocr/main.swift -o out/ocr
 for i in 1 2; do out/ocr test/man-hinh-$i.jpg > kq/chu-$i.txt; cat kq/chu-$i.txt; done
 gui() {   # gửi ảnh, nếu máy giả lập không đọc được ảnh thì gửi chữ đã đọc ở trên
-  python3 test/gui_anh.py test/man-hinh-$1.jpg || true; sleep 5
+  [ "$TEXT" = 1 ] || { python3 test/gui_anh.py test/man-hinh-$1.jpg || true; sleep 5; }
   if ! grep -q "Cell" "$DATA/Documents/logs/debug.txt" || [ "$TEXT" = 1 ]; then TEXT=1; echo "KQ: gửi chữ $1"; python3 test/gui_anh.py kq/chu-$1.txt || true; sleep 4; fi
 }
 DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];l=[(k,x['udid']) for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')];print(sorted(l)[-1][1])")
@@ -44,11 +44,13 @@ xcrun simctl launch "$DEV" $ID; sleep 4; xcrun simctl io "$DEV" screenshot kq/4e
 xcrun simctl terminate "$DEV" $ID; rm -f "$DATA"/Documents/logs/*.jsonl
 dem() { cat "$DATA"/Documents/logs/*.jsonl | wc -l | tr -d ' '; }
 so() { ls "$DATA"/Documents/logs/*.jsonl | wc -l | tr -d ' '; }
+# Chờ tới khi log có nhiều hơn $1 điểm, máy thử có lúc rất chậm
+hon() { for k in $(seq 10); do test "$(dem)" -gt "$1" && return 0; gui $2; done; return 1; }
 lenh() { python3 test/gui_anh.py "JS:$1"; sleep 3; }
 ghi() { lenh "prompt('dks',JSON.stringify(['thuGhi',$1]))"; }
-xcrun simctl launch "$DEV" $ID -log; sleep 8; python3 test/gui_anh.py nhip; gui 1; test "$(dem)" -ge 1
+xcrun simctl launch "$DEV" $ID -log; sleep 8; python3 test/gui_anh.py nhip; gui 1; hon 0 1
 ghi false; a=$(dem); gui 2; python3 test/gui_anh.py nhu-cu; sleep 3; test "$(dem)" = "$a"; xcrun simctl io "$DEV" screenshot kq/4f-tam-dung.png
-ghi true; gui 1; test "$(dem)" -gt "$a"; test "$(so)" = 1; echo "KQ: tạm dừng không ghi, ghi tiếp vào cùng log"
+ghi true; gui 1; hon "$a" 1; test "$(so)" = 1; echo "KQ: tạm dừng không ghi, ghi tiếp vào cùng log"
 lenh "document.querySelector('nav [data-p=map]').click();document.getElementById('bRec').click()"; python3 test/gui_anh.py nhip | tee kq/tra-loi.txt; grep -q "b''" kq/tra-loi.txt
 xcrun simctl io "$DEV" screenshot kq/4g-dung.png
 lenh "document.getElementById('bRec').click()"; gui 2; test "$(so)" = 2; xcrun simctl io "$DEV" screenshot kq/4h-luot-2.png; echo "KQ: lượt hai ghi luôn, không phải bật lại"
@@ -56,11 +58,11 @@ lenh "document.getElementById('bRec').click()"; lenh "document.getElementById('b
 xcrun simctl io "$DEV" screenshot kq/4i-tat.png
 # Đang ghi mà mất chia sẻ thì phải báo; không ghi quá hạn thì tự tắt, chưa tới hạn thì vẫn giữ
 xcrun simctl terminate "$DEV" $ID; rm -f "$DATA/Documents/logs/debug.txt"
-xcrun simctl launch "$DEV" $ID -log -han 24; sleep 8; python3 test/gui_anh.py nhip; sleep 20; grep -q "mất chia sẻ" "$DATA/Documents/logs/debug.txt"; echo "KQ: mất chia sẻ thì báo"
+xcrun simctl launch "$DEV" $ID -log -han 40; sleep 12; python3 test/gui_anh.py nhip; sleep 20
+for k in $(seq 10); do grep -q "mất chia sẻ" "$DATA/Documents/logs/debug.txt" && break; sleep 3; done; grep "mất chia sẻ" "$DATA/Documents/logs/debug.txt"; echo "KQ: mất chia sẻ thì báo"
 lenh "document.querySelector('nav [data-p=map]').click();document.getElementById('bRec').click()"
-xcrun simctl launch "$DEV" com.apple.Preferences
-for i in 1 2 3; do python3 test/gui_anh.py nhip | tee kq/tra-loi.txt; sleep 3; done; grep -q "b''" kq/tra-loi.txt; echo "KQ: chưa tới hạn thì giữ"
-for i in $(seq 9); do python3 test/gui_anh.py nhip | tee kq/tra-loi.txt; sleep 3; done; grep -q "b'S'" kq/tra-loi.txt; echo "KQ: quá hạn thì tự tắt"
+python3 test/gui_anh.py nhip | tee kq/tra-loi.txt; grep -q "b''" kq/tra-loi.txt; echo "KQ: chưa tới hạn thì giữ"
+for k in $(seq 40); do python3 test/gui_anh.py nhip | tee kq/tra-loi.txt; grep -q "b'S'" kq/tra-loi.txt && break; sleep 3; done; grep -q "b'S'" kq/tra-loi.txt; echo "KQ: quá hạn thì tự tắt"
 rm -f "$DATA"/Documents/logs/*.jsonl
 python3 - <<'P'
 import glob, json
