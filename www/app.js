@@ -78,17 +78,18 @@ map.on('dragstart', function () { P.follow = false; $('bMe').classList.remove('o
 function tap(e) { var p = trail.hit(e.containerPoint); if (p) pointSheet(p.a || C.analyze(JSON.parse(p.s), S.index, true)); return !!p; }
 map.on('click', function (e) { tap(e) || closeSheet(); });
 
-function drawLink(pos, m, g, lvl, tag, thin) {
+function drawLink(pos, m, g, lvl, tag, thin, o) {
+  o = o || gLine;
   var c = m.cell, col = C.levelOf(lvl).color, a = [pos.lat, pos.lon], b = [c.lat, c.lon];
-  if (thin) { L.polyline([a, b], { renderer: svg, color: '#14212e', weight: 1.6, opacity: 0.55, dashArray: '4 6', interactive: false }).addTo(gLine); return; }
-  if (c.az != null && !m.siteOnly) L.polygon(sectorPts(c, baseR() * (RAD[c.band] || 1) * 1.15), { renderer: svg, color: col, weight: 3, fillColor: col, fillOpacity: 0.35, interactive: false }).addTo(gLine);
-  L.polyline([a, b], { renderer: svg, color: '#fff', weight: 9, opacity: 0.9, interactive: false }).addTo(gLine);
-  L.polyline([a, b], { renderer: svg, color: col, weight: 5, interactive: false }).addTo(gLine);
-  L.polyline([a, b], { renderer: svg, color: '#fff', weight: 3, className: 'flow', interactive: false }).addTo(gLine);
-  L.circleMarker(b, { renderer: svg, radius: 7, color: '#fff', weight: 2, fillColor: col, fillOpacity: 1, interactive: false }).addTo(gLine);
+  if (thin) { L.polyline([a, b], { renderer: svg, color: '#14212e', weight: 1.6, opacity: 0.55, dashArray: '4 6', interactive: false }).addTo(o); return; }
+  if (c.az != null && !m.siteOnly) L.polygon(sectorPts(c, baseR() * (RAD[c.band] || 1) * 1.15), { renderer: svg, color: col, weight: 3, fillColor: col, fillOpacity: 0.35, interactive: false }).addTo(o);
+  L.polyline([a, b], { renderer: svg, color: '#fff', weight: 9, opacity: 0.9, interactive: false }).addTo(o);
+  L.polyline([a, b], { renderer: svg, color: col, weight: 5, interactive: false }).addTo(o);
+  L.polyline([a, b], { renderer: svg, color: '#fff', weight: 3, className: 'flow', interactive: false }).addTo(o);
+  L.circleMarker(b, { renderer: svg, radius: 7, color: '#fff', weight: 2, fillColor: col, fillOpacity: 1, interactive: false }).addTo(o);
   if (map.latLngToContainerPoint(a).distanceTo(map.latLngToContainerPoint(b)) < 130) return;   // đường quá ngắn: số liệu đã có ở thẻ phía trên
   var t = L.tooltip({ permanent: true, direction: 'center', className: 'lb' }).setLatLng([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]).setContent(E((tag ? tag + ' · ' : '') + km(g.d) + ' · ' + v(lvl, ' dBm')));
-  t.addTo(gLine); t.getElement().style.borderColor = col;
+  t.addTo(o); t.getElement().style.borderColor = col;
 }
 var liveKey = '';
 function drawLive() {
@@ -108,6 +109,32 @@ function drawLive() {
   if (S.target) L.polyline([ll, [S.target.lat, S.target.lon]], { renderer: svg, color: '#0b5cab', weight: 3, dashArray: '10 7', interactive: false }).addTo(gLine);
   if (pos.acc) L.circle(ll, { renderer: svg, radius: pos.acc, color: '#0b5cab', weight: 1, fillOpacity: 0.08, interactive: false }).addTo(gMe);
   L.circleMarker(ll, { renderer: svg, radius: 8, color: '#fff', weight: 3, fillColor: '#0b5cab', fillOpacity: 1, interactive: false }).addTo(gMe);
+}
+/* Điểm đang xem: vẽ đường nối từ điểm đo tới cell phục vụ lúc đó, tạm ẩn đường nối của vị trí hiện tại cho khỏi lẫn. */
+var gChon = L.layerGroup().addTo(map), chon = null;
+function veChon() {
+  gChon.clearLayers(); var a = chon; if (!a || !a.pos) return;
+  var same = a.nrm && a.nrm.cell && a.m && a.m.cell && C.dist(a.nrm.cell, a.m.cell) < 150;
+  if (a.nrm && a.nrm.cell && !same) drawLink(a.pos, a.nrm, a.nrg, a.nr.lvl, '5G', false, gChon);
+  if (a.m && a.m.cell) drawLink(a.pos, a.m, a.g, a.main.lvl, a.main.tech + (same ? '+5G' : ''), false, gChon);
+  L.circleMarker([a.pos.lat, a.pos.lon], { renderer: svg, radius: 9, color: '#14212e', weight: 3, fillColor: C.levelOf(a.main ? a.main.lvl : null).color, fillOpacity: 1, interactive: false }).addTo(gChon);
+}
+map.on('zoomend', veChon);
+/* Trạm nằm khuất hoặc bị bảng che thì thu bản đồ cho thấy cả hai đầu, đường nối quá ngắn thì phóng to, đóng bảng thì trả lại chỗ cũ. */
+function xemChon(a) {
+  if (!a.pos) return null; var cu = null, z = map.getZoom(), tam = map.getCenter();
+  chon = a; map.removeLayer(gLine);
+  var top = $('card').offsetTop + $('card').offsetHeight + 14, day = $('sheet').offsetHeight + 16, q = map.getSize();
+  var l = [[a.pos.lat, a.pos.lon]]; [a.m, a.nrm].forEach(function (m) { if (m && m.cell) l.push([m.cell.lat, m.cell.lon]); });
+  var P2 = l.map(function (x) { return map.latLngToContainerPoint(x); }), ngan = l.length > 1 && z < 17 && P2.every(function (p) { return p.distanceTo(P2[0]) < 60; });
+  if (q.y - top - day > 60 && (ngan || P2.some(function (p) { return p.x < 20 || p.x > q.x - 20 || p.y < top || p.y > q.y - day; }))) {
+    map.fitBounds(l, { paddingTopLeft: [40, top], paddingBottomRight: [40, day], maxZoom: ngan ? 17 : z, animate: false }); cu = [map.getCenter(), map.getZoom()];
+  }
+  veChon();
+  return function () {
+    chon = null; gChon.clearLayers(); gLine.addTo(map);
+    if (cu && map.getZoom() === cu[1] && map.getCenter().equals(cu[0], 1e-7)) map.setView(tam, z, { animate: false });
+  };
 }
 /* Một điểm trên vết đo. Log đọc lại chỉ giữ dòng gốc (s), khi bấm vào điểm mới phân tích để đỡ tốn bộ nhớ. */
 function pointOf(a, line) {
@@ -131,7 +158,7 @@ window.onSample = function (raw) {
   drawLive();
   if (a.pos) {
     if (first && !S.viewLog) fit();
-    else if (P.follow && !S.viewLog) {
+    else if (P.follow && !S.viewLog && !chon) {
       if (id && S.lastCell && id !== S.lastCell && a.m && a.m.cell) fit();
       else if (!map.getBounds().pad(-0.2).contains([a.pos.lat, a.pos.lon])) map.panTo([a.pos.lat, a.pos.lon]);
     }
@@ -250,6 +277,7 @@ function pointSheet(a) {
   var m = a.main || {};
   sheet('<div class="sh"><div><b>' + E(title(a)) + '</b><div class="sub">' + E(C.stamp(a.t)) + '</div></div><button class="x">Đóng</button></div><div class="g" style="margin-top:12px">' +
     [['RSRP/RSCP', m.lvl], ['RSRQ/EcNo', m.rsrq], ['SINR', m.snr], ['Nhiễu', C.noiseOf(m).label], ['PCI/PSC', m.pci], ['Băng tần', m.band], ['Cách trạm', a.g ? km(a.g.d) : null], ['ARFCN', m.arfcn], ['Công nghệ', m.tech]].map(function (x) { return '<div><span>' + x[0] + '</span><b>' + E(v(x[1])) + '</b></div>'; }).join('') + '</div>' + notes(a).map(function (n) { return '<p class="sub alert">' + E(n) + '</p>'; }).join(''));
+  onClose = xemChon(a);
 }
 function norm(s) { return String(s).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/Đ/g, 'D').replace(/[-_\s]+/g, ' ').trim(); }
 function search() {
@@ -330,7 +358,7 @@ function renderLogs() {
     b0(d, f.name); var b = d.querySelectorAll('button:not([data-bc])'), base = f.name.replace(/\.jsonl$/, '');
     var go = function (fn) { return function () { readLog(f.name).then(function (x) { if (!x.length) throw new Error('Log chưa có mẫu đo nào'); d.querySelector('.sum').innerHTML = sumHtml(x); fn(x); }).catch(function (e) { toast(e.message); }); }; };
     b[0].onclick = go(function (x) {
-      S.viewLog = f.name; trail.clear(); trail.lines = true; trail.addAll(x.map(function (a) { return pointOf(a, a.line); })); page('map'); renderRec();
+      closeSheet(); S.viewLog = f.name; trail.clear(); trail.lines = true; trail.addAll(x.map(function (a) { return pointOf(a, a.line); })); page('map'); renderRec();
       var pts = x.filter(function (a) { return a.pos; }).map(function (a) { return [a.pos.lat, a.pos.lon]; }); if (pts.length) map.fitBounds(pts, { paddingTopLeft: [40, 170], paddingBottomRight: [70, 90], maxZoom: 17 }); else toast('Log này không có toạ độ GPS');
     });
     b[1].onclick = go(function (x) { N.save(base + '.kmz', C.toKml(x, base)); });

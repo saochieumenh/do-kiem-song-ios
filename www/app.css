@@ -56,7 +56,7 @@ th{color:var(--mut);font-weight:500;text-align:left}td,th{padding:7px 6px;border
 select,input[type=text],input[type=search]{font:inherit;padding:9px 10px;border:1px solid #b9c5cf;border-radius:9px;background:#fff;color:inherit;min-width:0}
 .f input[type=text]{width:100%}
 #find{position:fixed;top:0;right:0;bottom:0;left:0;background:#fff;z-index:900;display:flex;flex-direction:column}
-.bar{display:flex;gap:10px;padding:10px;border-bottom:1px solid var(--line)}.bar input{flex:1}.bar button{color:var(--acc);font-weight:600}
+.bar{display:flex;gap:10px;padding:10px;border-bottom:1px solid var(--line)}.bar input{flex:1}.bar button{color:var(--acc);font-weight:600;min-height:44px}.bar .x,#qx{padding:0 12px}
 #qr{overflow-y:auto;padding:0 14px;flex:1}
 #toast{position:fixed;z-index:1000;left:50%;transform:translateX(-50%);bottom:150px;background:#14212eee;color:#fff;border-radius:9px;padding:10px 16px;font-size:14px;max-width:86%;width:max-content;text-align:center}
 .leaflet-control-attribution{font-size:10px}
@@ -108,4 +108,4 @@ nav button{position:relative}nav .co-moi::after{content:'';position:absolute;top
 /* WebView cũ (trước Chrome 84) không hiểu gap trong flex: thay bằng lề */
 .kogap .btns>*,.kogap .chips>*,.kogap .lc>*,.kogap .ab>*,.kogap .al>*,.kogap .bar>*,.kogap .hang>*{margin-right:8px}.kogap .btns>*,.kogap .lc>*,.kogap .al>*{margin-bottom:8px}
 .kogap .sh>:first-child,.kogap .f>:first-child,.kogap .pt>:first-child,.kogap .nd>:first-child,.kogap #lop>:first-child,.kogap .big>:first-child,.kogap .hs>:first-child,.kogap .ho>:first-child,.kogap .chips button>:first-child,.kogap #bRec>:first-child{margin-right:12px}.kogap #fabs>*+*{margin-top:10px}.kogap .nt>*+*{margin-left:3px}
-nav{padding-bottom:env(safe-area-inset-bottom)}main{margin-top:env(safe-area-inset-top)}#find{padding-top:env(safe-area-inset-top)}input,select{font-size:16px!important}
+nav{padding-bottom:env(safe-area-inset-bottom)}main{margin-top:env(safe-area-inset-top)}#find,#bc,#chup{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}input,select{font-size:16px!important}
