@@ -413,7 +413,7 @@ function hoiXoa(cu, dang) {
 }
 function renderLogs() {
   var o = $('logs'), u = logT.nguoi(), tb = ''; if (!u) tabLog = 'may';
-  if (u) tb = '<div class="chips"><button data-t="may" class="' + (tabLog === 'may' ? 'on' : '') + '">Trong máy</button><button data-t="tinh" class="' + (tabLog === 'tinh' ? 'on' : '') + '">Cả tỉnh ' + E(u.tinh) + '</button></div>';
+  if (u) tb = '<div class="chips"><button data-t="may" class="' + (tabLog === 'may' ? 'on' : '') + '">Trong máy</button><button data-t="tinh" class="' + (tabLog === 'tinh' ? 'on' : '') + '">' + (u.tinh ? 'Cả tỉnh ' + E(u.tinh) : 'Trên máy chủ') + '</button></div>';
   if (tabLog === 'tinh') { o.innerHTML = tb; gan(); veTinh(o); return; }
   var l = JSON.parse(N.listLogs()); o.innerHTML = tb + (l.length ? '' : '<p class="sub">Chưa có log nào. Bấm ' + (N.auto ? 'Bắt đầu đo' : 'Ghi log') + ' ở màn hình Bản đồ để bắt đầu.</p>'); gan();
   function gan() { o.querySelectorAll('[data-t]').forEach(function (b) { b.onclick = function () { tabLog = b.dataset.t; renderLogs(); }; }); }
@@ -438,9 +438,9 @@ function renderLogs() {
 function ngayGio(a, b) { var x = C.stamp(a), y = C.stamp(b); return x.slice(8, 10) + '/' + x.slice(5, 7) + '/' + x.slice(0, 4) + ' ' + x.slice(11, 16) + ' đến ' + y.slice(11, 16); }
 /* Một log. m: thông tin trên máy chủ, có khi xem log của cả tỉnh. */
 function theLog(f, m) {
-    var q = m ? null : ND.log[f.name], ghi = S.rec && S.rec.name === f.name, gui = !m && logT.nguoi() && !ghi, tt = !gui || !q ? '' : q.g === 1 ? ' · cả tỉnh xem được' : logT.cho(f) ? ' · chờ gửi lên tỉnh' : '';
+    var q = m ? null : ND.log[f.name], ghi = S.rec && S.rec.name === f.name, gui = !m && logT.nguoi() && !ghi, tt = !gui || !q ? '' : q.g === 1 ? (q.tinh && q.tinh !== logT.nguoi().tinh ? ' · đã gửi cho ' + q.tinh : ' · cả tỉnh xem được') : logT.cho(f) ? ' · chờ gửi lên tỉnh' : '';
     var d = document.createElement('div'); d.className = 'box';
-    d.innerHTML = (m ? '<b>' + E(m.noi || tenFile(f.name)) + '</b><div class="sub">' + E(ngayGio(m.luc, m.den) + ' · ' + m.so + ' điểm') + '</div>' : '<b>' + E(tenFile(f.name)) + '</b><div class="sub">' + Math.max(1, Math.round(f.size / 1024)) + ' KB' + (ghi ? ' · đang ghi' : tt) + '</div>' + (gui && q && q.loi ? '<div class="sub alert">' + E('Chưa gửi lên tỉnh: ' + q.loi) + '</div>' : '')) + '<div class="ndo"></div><div class="sum"></div><div class="btns"><button class="b p">Xem trên bản đồ</button><button class="b">Xuất KMZ</button><button class="b">Xuất CSV</button><button class="b r">Xoá</button><button class="b">Báo cáo một trang</button></div>';
+    d.innerHTML = (m ? '<b>' + E(m.noi || tenFile(f.name)) + '</b><div class="sub">' + E(ngayGio(m.luc, m.den) + ' · ' + m.so + ' điểm' + (m.tinh && m.tinh !== may.nguoi().tinh ? ' · đo ở ' + m.tinh : '')) + '</div>' : '<b>' + E(tenFile(f.name)) + '</b><div class="sub">' + Math.max(1, Math.round(f.size / 1024)) + ' KB' + (ghi ? ' · đang ghi' : tt) + '</div>' + (gui && q && q.loi ? '<div class="sub alert">' + E('Chưa gửi lên tỉnh: ' + q.loi) + '</div>' : '')) + '<div class="ndo"></div><div class="sum"></div><div class="btns"><button class="b p">Xem trên bản đồ</button><button class="b">Xuất KMZ</button><button class="b">Xuất CSV</button><button class="b r">Xoá</button><button class="b">Báo cáo một trang</button></div>';
     b0(d, f.name); var b = d.querySelectorAll('button:not([data-bc])'), base = tenFile(f.name); if (m) d.querySelector('.ndo').innerHTML = '<div class="ng"><span>Người đo: <b>' + E(m.nguoi) + '</b>' + (m.boi !== m.nguoi ? ', ' + E(m.boi) + ' gửi' : '') + '</span></div>'; else oNguoi(d.querySelector('.ndo'), f.name, giuLog);
     var go = function (fn) { return function () { readLog(f.name).then(function (x) { if (!x.length) throw new Error('Log chưa có mẫu đo nào'); d.querySelector('.sum').innerHTML = sumHtml(x); fn(x); }).catch(function (e) { toast(e.message); }); }; };
     b[0].onclick = go(function (x) {
@@ -449,7 +449,7 @@ function theLog(f, m) {
     });
     b[1].onclick = go(function (x) { N.save(base + '.kmz', C.toKml(x, base, tenLog(f.name))); });
     b[2].onclick = go(function (x) { N.save(base + '.csv', C.toCsv(x, tenLog(f.name))); });
-    if (m && !m.cua && !may.la('admin')) b[3].remove();
+    if (m && !m.cua && !(may.la('admin') && (may.la('chu') || m.tinh === may.nguoi().tinh))) b[3].remove();
     if (gui && (!q || !q.id || q.g > 1)) { var g = document.createElement('button'); g.className = 'b'; g.textContent = 'Gửi lên tỉnh'; g.onclick = function () { ND.log[f.name] = logT.nhan(ND.log[f.name] || { ten: may.nguoi().ten, tk: 1 }); luuNd(); toast(navigator.onLine === false ? 'Log sẽ gửi khi có mạng' : 'Đang gửi log lên máy chủ'); giuLog(); logT.day(); }; b[3].parentNode.insertBefore(g, b[3]); }
     b[3].onclick = m ? function () { if (!b[3].dataset.ok) { b[3].dataset.ok = 1; b[3].textContent = 'Bấm lần nữa, cả tỉnh sẽ không xem được'; return; } b[3].disabled = true; logT.xoa(m.id).then(function () { d.remove(); toast('Đã xoá log trên máy chủ'); }, function (e) { b[3].disabled = false; toast(e.message); }); } : function () { if (S.rec && S.rec.name === f.name) { toast('Hãy dừng ghi trước khi xoá'); return; } if (b[3].dataset.ok) { N.deleteLog(f.name); delete ND.log[f.name]; luuNd(); renderLogs(); } else { b[3].dataset.ok = 1; b[3].textContent = 'Bấm lần nữa để xoá'; } };
     return d;
