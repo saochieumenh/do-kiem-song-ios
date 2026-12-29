@@ -133,6 +133,7 @@ final class MainController: UIViewController, WKUIDelegate, WKNavigationDelegate
             if presentedViewController == nil { let v = AutoPanel(mini); v.onDong = { [weak self] in self?.datNen() }; present(v, animated: true) }
             return false
         case "fixStatus": if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+        case "tuyen": engine.setTuyen(a.first as? String ?? "null")
         case "startLog": return engine.startLog()
         case "stopLog": engine.stopLog(); mini.pip?.invalidatePlaybackState()      // đọc màn hình vẫn bật cho lượt sau
         case "endAuto": tatDoc()

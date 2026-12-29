@@ -4,7 +4,7 @@
 var COL = Core.CLASSES.map(function (c) { return c.color; }), PAD = 0.3;
 function color(i) { return i === -2 ? '#14212e' : i < 0 ? '#7b8794' : COL[i]; }     // -2: mất sóng
 window.Trail = L.Layer.extend({
-  initialize: function () { this.kieu = 'i'; this.clear(); },
+  initialize: function () { this.kieu = 'i'; this.r = 5; this.clear(); },
   mode: function (k) { this.kieu = k; if (this.c) this.draw(); },       // 'i' tô theo mức thu, 'j' tô theo nhiễu
   _i: function (p) { var v = p[this.kieu]; return v == null ? -1 : v; },
   onAdd: function (m) { this._map = m; this.c = L.DomUtil.create('canvas', 'leaflet-zoom-hide', m.getPane('trail')); m.on('moveend resize', this.draw, this); this.draw(); },
@@ -15,7 +15,7 @@ window.Trail = L.Layer.extend({
   _prep: function (p) { var q = L.CRS.EPSG3857.latLngToPoint(L.latLng(p.lat, p.lon), 0); p.x = q.x; p.y = q.y; if (p.to) { q = L.CRS.EPSG3857.latLngToPoint(L.latLng(p.to), 0); p.tx = q.x; p.ty = q.y; } return p; },
   _dot: function (p) {
     var x = p.x * this.k - this.o.x, y = p.y * this.k - this.o.y, g = this.g; if (x < -6 || y < -6 || x > this.w + 6 || y > this.h + 6) return;
-    g.beginPath(); g.arc(x, y, 5, 0, 7); g.fillStyle = color(this._i(p)); g.fill(); g.lineWidth = 0.8; g.strokeStyle = '#fff'; g.stroke();
+    g.beginPath(); g.arc(x, y, this.r, 0, 7); g.fillStyle = color(this._i(p)); g.fill(); g.lineWidth = this.r > 5 ? 1.5 : 0.8; g.strokeStyle = '#fff'; g.stroke();
   },
   draw: function () {
     var m = this._map, c = this.c; if (!c) return;

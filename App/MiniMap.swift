@@ -82,7 +82,10 @@ final class MiniMap: NSObject, AVPictureInPictureControllerDelegate, AVPictureIn
                 b = world(sa, so, z)
                 while z > 8, abs(a.x - b!.x) > area.width - 180 || abs(a.y - b!.y) > area.height - 110 { z -= 1; a = world(la, lo, z); b = world(sa, so, z) }
             }
-            let mid = b.map { CGPoint(x: (a.x + $0.x) / 2, y: (a.y + $0.y) / 2) } ?? a
+            // Phần giao diện chọn sẵn khung nhìn khi đo theo tuyến
+            var giua: CGPoint?
+            if let k = num("z"), let y = num("clat"), let x = num("clon") { z = min(17, max(5, Int(k))); a = world(la, lo, z); giua = world(y, x, z); if let sa = num("slat"), let so = num("slon") { b = world(sa, so, z) } }
+            let mid = giua ?? b.map { CGPoint(x: (a.x + $0.x) / 2, y: (a.y + $0.y) / 2) } ?? a
             let o = CGPoint(x: mid.x - area.midX, y: mid.y - area.midY)
             c.saveGState(); c.clip(to: area)
             for x in Int(floor((o.x) / 256))...Int(floor((o.x + size.width) / 256)) {
@@ -90,8 +93,8 @@ final class MiniMap: NSObject, AVPictureInPictureControllerDelegate, AVPictureIn
                     map.tile(z, x, y)?.draw(in: CGRect(x: CGFloat(x) * 256 - o.x, y: CGFloat(y) * 256 - o.y, width: 256, height: 256))
                 }
             }
-            places(z, o, area)
-            let pa = CGPoint(x: a.x - o.x, y: a.y - o.y)
+            places(z, o, area); hinh(z, o)
+            let pa = CGPoint(x: a.x - o.x, y: a.y - o.y), day = CGFloat(num("lw") ?? 8)
             if let w = b {
                 let pb = CGPoint(x: w.x - o.x, y: w.y - o.y)
                 if let az = num("az") {
@@ -99,7 +102,7 @@ final class MiniMap: NSObject, AVPictureInPictureControllerDelegate, AVPictureIn
                     p.addArc(withCenter: pb, radius: 58, startAngle: CGFloat(az - 120) * .pi / 180, endAngle: CGFloat(az - 60) * .pi / 180, clockwise: true); p.close()
                     col.withAlphaComponent(0.4).setFill(); p.fill(); col.setStroke(); p.lineWidth = 3; p.stroke()
                 }
-                for (lw, k) in [(14, UIColor.white), (8, col)] as [(CGFloat, UIColor)] { let p = UIBezierPath(); p.move(to: pa); p.addLine(to: pb); p.lineWidth = lw; p.lineCapStyle = .round; k.setStroke(); p.stroke() }
+                for (lw, k) in [(day + 6, UIColor.white), (day, col)] as [(CGFloat, UIColor)] { let p = UIBezierPath(); p.move(to: pa); p.addLine(to: pb); p.lineWidth = lw; p.lineCapStyle = .round; k.setStroke(); p.stroke() }
                 dot(pb, 13, col)
             }
             dot(pa, 14, UIColor(red: 0.04, green: 0.36, blue: 0.67, alpha: 1))
@@ -115,6 +118,24 @@ final class MiniMap: NSObject, AVPictureInPictureControllerDelegate, AVPictureIn
         // Chấm nhấp nháy: báo app còn chạy, và làm màn hình luôn thay đổi để iOS tiếp tục gửi hình
         beat.toggle(); if beat { (dangGhi() ? UIColor(red: 0.83, green: 0.13, blue: 0.16, alpha: 1) : UIColor(white: 0.6, alpha: 1)).setFill(); UIBezierPath(ovalIn: CGRect(x: size.width - 26, y: 100, width: 16, height: 16)).fill() }
         text(info["note"] as? String ?? "", CGPoint(x: 182, y: 90), .systemFont(ofSize: 25), UIColor(red: 0.54, green: 0.24, blue: 0, alpha: 1), width: size.width - 216)
+    }
+    /// Tuyến đo và các điểm đã đo, do native-core.js chọn hình, màu và cỡ.
+    private func hinh(_ z: Int, _ o: CGPoint) {
+        for h in info["ve"] as? [[String: Any]] ?? [] {
+            func so(_ k: String) -> CGFloat { CGFloat((h[k] as? NSNumber)?.doubleValue ?? 0) }
+            let l = (h["p"] as? [NSNumber] ?? []).map { $0.doubleValue }, m = color(h["m"] as? String), v = so("v")
+            let d = stride(from: 0, to: l.count - 1, by: 2).map { i -> CGPoint in let w = world(l[i], l[i + 1], z); return CGPoint(x: w.x - o.x, y: w.y - o.y) }
+            if h["k"] as? String == "d", d.count > 1 {
+                let p = UIBezierPath(); p.move(to: d[0]); d.dropFirst().forEach { p.addLine(to: $0) }; p.lineCapStyle = .round; p.lineJoinStyle = .round
+                if v > 0 { p.lineWidth = so("w") + v * 2; UIColor.white.setStroke(); p.stroke() }
+                p.lineWidth = so("w"); m.setStroke(); p.stroke()
+            } else if h["k"] as? String == "c" {
+                for q in d where q.x > -30 && q.y > -30 && q.x < size.width + 30 && q.y < size.height + 30 {
+                    if v > 0 { UIColor.white.setFill(); UIBezierPath(arcCenter: q, radius: so("r") + v, startAngle: 0, endAngle: 7, clockwise: true).fill() }
+                    m.setFill(); UIBezierPath(arcCenter: q, radius: so("r"), startAngle: 0, endAngle: 7, clockwise: true).fill()
+                }
+            }
+        }
     }
     /// Địa danh, thành phố trước rồi tới xã, thôn; tên nào đè lên tên đã ghi thì bỏ.
     private func places(_ z: Int, _ o: CGPoint, _ area: CGRect) {

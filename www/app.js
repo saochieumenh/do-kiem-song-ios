@@ -21,7 +21,8 @@ map.createPane('live').style.zIndex = 450;           // đường nối nằm tr
 map.getPane('live').style.pointerEvents = 'none';
 svg = L.svg({ padding: 0.3, pane: 'live' });
 var gSites = L.layerGroup().addTo(map), gLine = L.layerGroup().addTo(map), gMe = L.layerGroup().addTo(map);
-map.createPane('trail').style.zIndex = 420; map.getPane('trail').style.pointerEvents = 'none';
+map.createPane('trail').style.zIndex = 455;       // điểm đo nằm trên tuyến gợi ý và đường nối
+map.getPane('trail').style.pointerEvents = 'none';
 var trail = new Trail().addTo(map);
 map.createPane('labels').style.zIndex = 250; map.getPane('labels').style.pointerEvents = 'none';
 var tiles = null, base = new BaseMap().addTo(map), names = new BaseLabels();
@@ -331,12 +332,12 @@ function renderRec() {
   else if (S.rec) { var s = Math.max(0, Math.floor((Date.now() - S.rec.t) / 1000)); t = S.tam ? 'Dừng · đang tạm nghỉ · ' + S.rec.n + ' điểm' : 'Dừng · ' + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2) + ' · ' + S.rec.n + ' điểm'; }
   b.querySelector('span').textContent = t; renderHome();
 }
-function dongLog() { S.viewLog = null; trail.clear(); closeSheet(); renderRec(); if (S.rec) { S.rec.drawn = 0; replayRec(); } }
+function dongLog() { S.viewLog = null; trail.r = S.rec ? 6.5 : 5; trail.clear(); closeSheet(); renderRec(); if (S.rec) { S.rec.drawn = 0; replayRec(); } }
 function stopRec() { N.stopLog(); S.rec = null; renderRec(); setTimeout(logT.day, 1500); }
 /* iPhone: đọc màn hình còn bật từ lượt trước thì ghi luôn, chưa bật thì app hiện bảng bắt đầu */
 function moDo() { var r = N.startAuto(); if (r) toast(r === 'tat' ? 'Đang ghi. App đang chuyển sang Field Test.' : 'Đang ghi. Vuốt ngang thanh dưới cùng để về Field Test.'); }
 function startRec() {
-  trail.clear(); closeSheet(); var n = N.startLog(); if (!n) { toast('Chưa ghi được log. Kiểm tra quyền Vị trí.'); return null; }
+  trail.clear(); trail.r = 6.5; closeSheet(); var n = N.startLog(); if (!n) { toast('Chưa ghi được log. Kiểm tra quyền Vị trí.'); return null; }
   ganNguoi(n); S.rec = { name: n, n: 0, t: Date.now(), drawn: 0 }; if (N.auto) moDo(); else toast('Đang ghi. ' + (N.manual ? 'Hãy giữ màn hình sáng trong lúc ghi.' : 'Có thể tắt màn hình, app vẫn đo.')); renderRec(); return n;
 }
 $('bRec').onclick = function () {
@@ -445,7 +446,7 @@ function theLog(f, m) {
     b0(d, f.name); var b = d.querySelectorAll('button:not([data-bc])'), base = tenFile(f.name); if (m) d.querySelector('.ndo').innerHTML = '<div class="ng"><span>Người đo: <b>' + E(m.nguoi) + '</b>' + (m.boi !== m.nguoi ? ', ' + E(m.boi) + ' gửi' : '') + '</span></div>'; else oNguoi(d.querySelector('.ndo'), f.name, giuLog);
     var go = function (fn) { return function () { readLog(f.name).then(function (x) { if (!x.length) throw new Error('Log chưa có mẫu đo nào'); d.querySelector('.sum').innerHTML = sumHtml(x); fn(x); }).catch(function (e) { toast(e.message); }); }; };
     b[0].onclick = go(function (x) {
-      closeSheet(); S.viewLog = f.name; trail.clear(); trail.addAll(x.map(function (a) { return pointOf(a, a.line); })); page('map'); renderRec();
+      closeSheet(); S.viewLog = f.name; trail.r = 5; trail.clear(); trail.addAll(x.map(function (a) { return pointOf(a, a.line); })); page('map'); renderRec();
       var pts = x.filter(function (a) { return a.pos; }).map(function (a) { return [a.pos.lat, a.pos.lon]; }); if (pts.length) map.fitBounds(pts, { paddingTopLeft: [40, 170], paddingBottomRight: [70, 90], maxZoom: 17 }); else toast('Log này không có toạ độ GPS');
     });
     b[1].onclick = go(function (x) { N.save(base + '.kmz', C.toKml(x, base, tenLog(f.name))); });

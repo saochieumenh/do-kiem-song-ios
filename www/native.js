@@ -20,5 +20,5 @@ window.Native = {
   save: function (n, t) { call('save', n, /\.kmz$/.test(n) ? b64(kmz(t)) : t); },
   pickText: function () { return new Promise(function (ok, no) { var i = document.createElement('input'); i.type = 'file'; i.onchange = function () { var f = i.files[0]; if (f) f.text().then(function (t) { ok({ name: f.name, text: t }); }, no); }; i.click(); }); }
 };
-['ready', 'config', 'setCell', 'startAuto', 'endAuto', 'fixStatus', 'startLog', 'stopLog', 'listLogs', 'deleteLog', 'importCel', 'commitCel', 'ghiCel', 'dropCel', 'navigate', 'updInfo', 'updCheck', 'updGet', 'updReset', 'openPage'].forEach(function (k) { Native[k] = function () { return call.apply(null, [k].concat([].slice.call(arguments))); }; });
+['ready', 'tuyen', 'config', 'setCell', 'startAuto', 'endAuto', 'fixStatus', 'startLog', 'stopLog', 'listLogs', 'deleteLog', 'importCel', 'commitCel', 'ghiCel', 'dropCel', 'navigate', 'updInfo', 'updCheck', 'updGet', 'updReset', 'openPage'].forEach(function (k) { Native[k] = function () { return call.apply(null, [k].concat([].slice.call(arguments))); }; });
 })();

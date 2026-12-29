@@ -237,7 +237,7 @@ P.newSite = function (z, bs, c0) {
   if (!best || best.share < 0.3) return null;
   if (best.same) { best.id = best.same.id; best.same.h = best.h = Math.max(best.h, best.same.h); best.same.used++; } else { best.id = this.chosen.length + 1; best.used = 1; this.chosen.push(best); }
   best.z = T && T.has(best) ? Math.round(T.at(best.lat, best.lon)) : null; best.pop2 = T ? T.people(best, 2000) : null; best.small = z.size < 400 && (best.pop || 0) < 80 && !best.plan;
-  var n = this.near(best, 30000)[0]; best.near = n ? { d: n.d, c: n.s.cells[0] } : null;
+  var n = this.near(best, 30000)[0]; best.near = n ? { d: n.d, c: n.s.cells[0] } : null; best.dz = n && best.z != null && T.has(n.s) ? best.z - Math.round(T.at(n.s.lat, n.s.lon)) : null;
   return best;
 };
 

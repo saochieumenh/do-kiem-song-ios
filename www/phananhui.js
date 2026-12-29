@@ -2,7 +2,10 @@
 window.PhanAnhUI = function (X) {
 'use strict';
 var C = window.Core, E = C.esc, $ = X.$, map = X.map, km = X.km, A = window.PhanAnh, ds = doc(), DAI = 1200, moi = null, mo = null, dang = null, busy = '', xoa = null;
-var ban = false, svg = L.svg({ padding: 0.3, pane: 'opt' }), lopT = L.layerGroup().addTo(map), lop = L.layerGroup().addTo(map), MAU = { cho: '#0b7a3b', he: '#0b5cab', tu: '#a87c00' };
+var ban = false, svg = L.svg({ padding: 0.3, pane: 'tuyen' }), lopT = L.layerGroup().addTo(map), lop = L.layerGroup().addTo(map), MAU = { cho: '#0b7a3b', he: '#0b5cab', tu: '#a87c00' };
+map.createPane('tuyen').style.zIndex = 415; map.getPane('tuyen').style.pointerEvents = 'none';      // nằm dưới các điểm đo
+/* Gửi tuyến cho cửa sổ nổi của iPhone. App cài bản cũ thì bỏ qua. */
+function noi() { if (X.N.tuyen) X.N.tuyen(JSON.stringify(dang && dang.r ? { p: dang.r.p, nha: [dang.t.lat, dang.t.lon] } : null)); }
 function doc() { try { return JSON.parse(localStorage.getItem('phananh')) || []; } catch (e) { return []; } }
 function luu() { try { localStorage.setItem('phananh', JSON.stringify(ds)); } catch (e) { X.toast('Bộ nhớ đầy, hãy xoá bớt phản ánh cũ'); } }
 function clear() { lop.clearLayers(); lopT.clearLayers(); }
@@ -53,13 +56,13 @@ function mot(t) {
 }
 
 /* ---------- Đo quanh nhà ---------- */
-function veNha(t) { clear(); L.marker([t.lat, t.lon], { interactive: false, icon: L.divIcon({ className: 'dn', iconSize: [30, 30], html: '<span style="background:#7a2fb5"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2.4"><path d="M4 11l8-7 8 7M6.5 9.5V20h11V9.5"/></svg></span>' }) }).addTo(lop); }
+function veNha(t) { clear(); L.marker([t.lat, t.lon], { interactive: false, icon: L.divIcon({ className: 'dn', iconSize: [30, 30], iconAnchor: [15, 42], html: '<i></i><span style="background:#7a2fb5"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2.4"><path d="M4 11l8-7 8 7M6.5 9.5V20h11V9.5"/></svg></span>' }) }).addTo(lop); }
 /* Tuyến gợi ý của lần đo này: lần đầu là tuyến app vạch, đo lại thì theo đúng các chỗ đã đo thật lần trước. */
 function tuyen(t) { return dang ? dang.r : t.tuyen; }
-/* Tuyến: tím là chưa đo, xanh lá là đã đo, chấm tím to là chỗ đi tiếp. */
+/* Tuyến: tím đậm là chưa đo, tím nhạt là đã đo, chấm tím to là chỗ đi tiếp. */
 function veTuyen(t, da) {
   lopT.clearLayers(); var r = tuyen(t); if (!r) return; var p = r.p, l = [], cu = null; for (var i = 1; i < p.length; i++) { if (C.dist({ lat: p[i][0], lon: p[i][1] }, { lat: p[i - 1][0], lon: p[i - 1][1] }) > 150) { cu = null; continue; } var x = !!(da && da[khoa(p[i])] && da[khoa(p[i - 1])]); if (x !== cu) { l.push({ x: x, p: [p[i - 1]] }); cu = x; } l[l.length - 1].p.push(p[i]); }
-  l.sort(function (a, b) { return a.x - b.x; }).forEach(function (q) { if (!q.x) L.polyline(q.p, { renderer: svg, color: '#fff', weight: 9, opacity: 0.9, interactive: false }).addTo(lopT); L.polyline(q.p, { renderer: svg, color: q.x ? '#0b7a3b' : '#7a2fb5', weight: q.x ? 2 : 5, interactive: false }).addTo(lopT); });       // phần đã đo vẽ mảnh để thấy màu sóng
+  l.sort(function (a, b) { return a.x - b.x; }).forEach(function (q) { if (!q.x) L.polyline(q.p, { renderer: svg, color: '#fff', weight: 9, opacity: 0.9, interactive: false }).addTo(lopT); L.polyline(q.p, { renderer: svg, color: q.x ? '#b9a3d3' : '#7a2fb5', weight: q.x ? 3 : 5, interactive: false }).addTo(lopT); });       // phần đã đo vẽ mảnh và nhạt để thấy màu sóng
   var n = da && tiep(); if (n) L.circleMarker(n, { renderer: svg, radius: 11, color: '#fff', weight: 3, fillColor: '#7a2fb5', fillOpacity: 1, interactive: false }).addTo(lopT);
 }
 function khoa(q) { return q[0].toFixed(5) + ',' + q[1].toFixed(5); }
@@ -72,7 +75,7 @@ async function vach(t) {
 async function batDau(t, k, cach) {
   if (dang || ban) return; if (X.S.rec) { X.toast('Hãy dừng log đang ghi trước'); render(); return; } if (X.S.viewLog) X.dongLog(); t.cach = cach || 'tuyen';
   if (t.cach === 'tuyen' && (!t.tuyen || (k === 'logs' && t.tuyen.max !== DAI))) { ban = true; X.toast('Đang tìm đường quanh nhà khách'); try { t.tuyen = await vach(t); } catch (e) { t.tuyen = null; } ban = false; if (!t.tuyen) { t.cach = 'nha'; X.toast('Bản đồ không có đường xe chạy trong 500 m, chuyển sang đo tại nhà khách'); } }
-  var n = X.startRec(); if (!n) { render(); return; } dang = { t: t, k: k, log: n, r: t.cach !== 'tuyen' ? null : k === 'sau' && t.vet && t.vet.length > 4 ? { p: t.vet } : t.tuyen, o: {}, da: {}, i: 0, vao: null, n: 0, n1: 0 }; t[k].push(n); if (k === 'logs') t.xong = false; luu();
+  var n = X.startRec(); if (!n) { render(); return; } dang = { t: t, k: k, log: n, r: t.cach !== 'tuyen' ? null : k === 'sau' && t.vet && t.vet.length > 4 ? { p: t.vet } : t.tuyen, o: {}, da: {}, i: 0, vao: null, n: 0, n1: 0 }; t[k].push(n); if (k === 'logs') t.xong = false; luu(); noi();
   X.page('map'); X.unfollow(); veNha(t); if (dang.r) { var a = X.S.last && X.S.last.pos; if (a) danh(a); veTuyen(t, dang.da); vua(t); } else map.setView([t.lat, t.lon], 17, { animate: false }); panel();
 }
 /* Đánh dấu các điểm của tuyến nằm trong 35 m quanh vị trí vừa đo. Trả về true khi có điểm mới. */
@@ -92,7 +95,7 @@ function sample(a) { if (!dang || !X.S.rec) return; if (dang.vao) dang.n1++; els
 /* Bù những điểm ghi trong lúc app ở nền. */
 function bu(l) { if (!dang) return; var m = false; l.forEach(function (a) { if (!dang.vao) dang.n++; if (a.pos && danh(a.pos)) m = true; }); if (m) veTuyen(dang.t, dang.da); panel(); }
 function xong() {
-  var d = dang, t = d.t; if (d.vao) t.nha.push([d.vao, Date.now()]); dang = null; panel(); clear(); if (X.S.rec) X.stopRec(); luu(); mo = t; X.page('opt'); X.muc('pa'); render(); $('p-opt').scrollTop = 0;
+  var d = dang, t = d.t; if (d.vao) t.nha.push([d.vao, Date.now()]); dang = null; noi(); panel(); clear(); if (X.S.rec) X.stopRec(); luu(); mo = t; X.page('opt'); X.muc('pa'); render(); $('p-opt').scrollTop = 0;
   setTimeout(function () { if (d.k === 'sau') { var a = coLog(t.logs), b = coLog(t.sau.slice(-1)); if (a.length && b.length) X.soSanh(a, b); else X.toast('Không còn log cũ để so sánh'); } else chay(t); }, 700);
 }
 function st(s) { busy = s; var e = $('ast'); if (e) e.textContent = s; }

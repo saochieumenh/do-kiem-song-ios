@@ -84,6 +84,9 @@ final class Engine: NSObject, CLLocationManagerDelegate {
         }
     }
 
+    /// Tuyến đo đề xuất để vẽ trên cửa sổ nổi; "null" là bỏ tuyến.
+    func setTuyen(_ json: String) { q.async { self.js.objectForKeyedSubscript("setTuyen").call(withArguments: [json]) }; tick() }
+
     func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
         if [.authorizedWhenInUse, .authorizedAlways].contains(m.authorizationStatus) {
             m.allowsBackgroundLocationUpdates = true        // giữ app chạy khi đang mở Field Test

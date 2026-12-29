@@ -103,6 +103,13 @@ xcrun simctl io "$DEV" screenshot kq/8-ban-do.png
 xcrun simctl terminate "$DEV" $ID; xcrun simctl launch "$DEV" $ID -diemden; sleep 45
 xcrun simctl io "$DEV" screenshot kq/9-diem-den.png
 
+# Cửa sổ nổi khi đo theo tuyến: có tuyến tím, điểm đo tô màu, vẫn có đường nối tới trạm
+xcrun simctl terminate "$DEV" $ID; rm -f "$DATA"/Documents/logs/*.jsonl; xcrun simctl location "$DEV" set 14.0062,108.0071
+xcrun simctl launch "$DEV" $ID -log -panel; sleep 10
+lenh "prompt('dks',JSON.stringify(['tuyen',JSON.stringify({p:[[14.0062,108.0071],[14.0062,108.0080],[14.0062,108.0090],[14.0062,108.0100],[14.0072,108.0100],[14.0082,108.0100],[14.0082,108.0090],[14.0082,108.0080]],nha:[14.0062,108.0071]})]))"
+i=1; for v in 14.0062,108.0071 14.0062,108.0075 14.0062,108.0080 14.0062,108.0085 14.0062,108.0090 14.0062,108.0095; do xcrun simctl location "$DEV" set $v; sleep 2; gui $i; i=$((3 - i)); done
+hon 3 1; sleep 3; xcrun simctl io "$DEV" screenshot kq/12-tuyen.png; echo "KQ: vẽ tuyến trên cửa sổ nổi"
+
 # Đăng nhập, phiếu audit kèm ảnh, la bàn, cellfile: chạy test/kiem.js ngay trong app
 xcrun simctl terminate "$DEV" $ID; rm -f "$DATA/Documents/logs/"*.jsonl; cp test/kiem.js "$DATA/Documents/kiem.js"
 xcrun simctl launch "$DEV" $ID -kiem; for i in $(seq 40); do sleep 2; test -e "$DATA/Documents/kiem.txt" && break; [ $i = 16 ] && xcrun simctl io "$DEV" screenshot kq/10-kiem-giua.png; done

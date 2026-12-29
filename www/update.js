@@ -8,7 +8,7 @@ window.UpdateUI = function (X) {
   function me() { try { return JSON.parse(N.updInfo()); } catch (e) { return {}; } }
   function offer(m) {
     var i = me(), g = m && m.goi, a = m && m.app;
-    return { goi: g && g.so > i.so && g.can <= i.app && g.so !== i.hong ? g : null, app: a && a.so > i.app && a.so > i.so ? a : null };
+    return { goi: g && g.so > i.so && g.can <= i.app && g.so !== i.hong ? g : null, app: a && a.so > i.app ? a : null };
   }
   var man = null; try { man = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
   man = man || {};
@@ -19,7 +19,7 @@ window.UpdateUI = function (X) {
     var i = me(), o = offer(man.moi), b = o.app || o.goi, busy = /^(xem|tai|cai)$/.test(st.st), h = '<div class="f"><span><b>Phiên bản ' + E(i.ten) + '</b><div class="sub">';
     if (st.st === 'xem') h += 'Đang kiểm tra'; else if (st.st === 'tai') h += 'Đang tải ' + st.pct + '%'; else if (st.st === 'cai') h += 'Đang mở trình cài đặt';
     else if (st.st === 'quyen') h += 'Bật "Cho phép từ nguồn này" rồi quay lại bấm Cập nhật.'; else if (st.st === 'loi') h += '<span class="alert">' + E(st.loi) + '</span>';
-    else if (b) h += 'Có bản ' + E(b.ten); else if (i.hong && man.moi && man.moi.goi.so === i.hong) h += 'Bản ' + E(man.moi.goi.ten) + ' không chạy được trên máy này nên app đã quay về bản cũ.'; else h += man.t ? 'Đang dùng bản mới nhất. Kiểm tra lúc ' + new Date(man.t).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : 'Chưa kiểm tra lần nào';
+    else if (b) h += b === o.app && b.so <= i.so ? 'Giao diện đã mới nhất. Phần lõi của app có bản ' + E(b.ten) + ', cần cài lại để dùng đủ chức năng.' : 'Có bản ' + E(b.ten); else if (i.hong && man.moi && man.moi.goi.so === i.hong) h += 'Bản ' + E(man.moi.goi.ten) + ' không chạy được trên máy này nên app đã quay về bản cũ.'; else h += man.t ? 'Đang dùng bản mới nhất. Kiểm tra lúc ' + new Date(man.t).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : 'Chưa kiểm tra lần nào';
     h += '</div></span></div>';
     if (st.st === 'tai') h += '<div class="bar2"><i style="width:' + st.pct + '%"></i></div>';
     if (b && b.moi && b.moi.length) h += '<ul class="moi">' + b.moi.map(function (x) { return '<li>' + E(x) + '</li>'; }).join('') + '</ul>';
@@ -47,7 +47,7 @@ window.UpdateUI = function (X) {
       last = Date.now(); man = { t: last, moi: s.moi }; try { localStorage.setItem(KEY, JSON.stringify(man)); } catch (e) { } st = { st: '' }; dot();
       var o = offer(man.moi), w = want; want = null; quiet = false;
       if (w && o[w]) { go(w); return; }
-      if (q && best() && man.moi && !X.rec()) X.toast('Có bản ' + best().ten + '. Vào Cài đặt để cập nhật.');
+      if (q && best() && best().so > me().so && man.moi && !X.rec()) X.toast('Có bản ' + best().ten + '. Vào Cài đặt để cập nhật.');
     } else { if (s.st === 'loi') { want = null; quiet = false; if (q) return; } st = s; }
     render();
   };
