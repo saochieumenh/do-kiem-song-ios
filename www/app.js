@@ -224,7 +224,7 @@ function renderCard() {
   if (a && a.nr) h += '<div class="nr"><b>5G</b> ' + E([a.nrm.cell ? a.nrm.cell.name : 'chưa xác định được cell', v(a.nr.lvl, ' dBm'), a.nr.pci != null ? 'PCI ' + a.nr.pci : '', a.nrg ? km(a.nrg.d) : ''].filter(Boolean).join(' · ')) + '</div>';
   $('card').innerHTML = h;
 }
-var daMo = false;
+var daMo = false, dangGhi = false;
 window.onStatus = function (s) {
   var w = $('warn'), t = '', b = '';
   if (N.manual) s.fine = s.fine !== false;
@@ -235,7 +235,7 @@ window.onStatus = function (s) {
   S.sims = s.sims || []; if ($('p-set').classList.contains('on')) renderSet();
   S.live = !!s.live; S.tam = !!s.tam;
   if (!!s.rec !== !!S.rec) S.rec = s.rec ? { name: s.rec, n: s.recN || 0, t: s.recT || Date.now(), drawn: 0 } : null;
-  if (s.rec) ganNguoi(s.rec);
+  if (s.rec) ganNguoi(s.rec); if (dangGhi && !S.rec) setTimeout(logT.day, 1500); dangGhi = !!S.rec;
   if (!daMo) { daMo = true; if (S.rec) page('map'); }       // mở lại app khi đang ghi: vào thẳng bản đồ
   renderRec(); var hw = $('hwarn'); hw.hidden = !t; hw.innerHTML = w.innerHTML; if (t) hw.querySelector('button').onclick = function () { N.fixStatus(); };
 };
@@ -331,7 +331,7 @@ function renderRec() {
   b.querySelector('span').textContent = t; renderHome();
 }
 function dongLog() { S.viewLog = null; trail.clear(); closeSheet(); renderRec(); if (S.rec) { S.rec.drawn = 0; replayRec(); } }
-function stopRec() { N.stopLog(); S.rec = null; renderRec(); }
+function stopRec() { N.stopLog(); S.rec = null; renderRec(); setTimeout(logT.day, 1500); }
 /* iPhone: đọc màn hình còn bật từ lượt trước thì ghi luôn, chưa bật thì app hiện bảng bắt đầu */
 function moDo() { var r = N.startAuto(); if (r) toast(r === 'tat' ? 'Đang ghi. App đang chuyển sang Field Test.' : 'Đang ghi. Vuốt ngang thanh dưới cùng để về Field Test.'); }
 function startRec() {
@@ -344,19 +344,21 @@ $('bRec').onclick = function () {
   if (!S.rec) { startRec(); return; }
   var r = S.rec; stopRec(); if (pa.dangDo()) return;
   var e = sheet('<div class="sh"><div><b>Đã lưu log đo</b><div class="sub">' + E(r.n + ' điểm. Xem lại ở mục Nhật ký.' + (N.auto ? ' Đọc màn hình vẫn bật cho lượt sau, chỉ tự tắt khi 3 giờ không ghi.' : '')) + '</div></div><button class="x">Đóng</button></div><div id="rnd"></div>' + (r.n || N.auto ? '<div class="btns">' + (N.auto ? '<button class="b p" id="rlt">Đo lượt tiếp</button>' : '') + (r.n ? '<button class="b' + (N.auto ? '' : ' p') + '" id="rbc">Báo cáo một trang</button><button class="b" id="rpt">Tìm chỗ cần xử lý</button>' : '') + '</div>' : ''));
-  oNguoi($('rnd'), r.name); if (N.auto) $('rlt').onclick = startRec;
+  oNguoi($('rnd'), r.name); if (r.n) $('rnd').insertAdjacentHTML('beforeend', '<div class="sub">' + (ND.log[r.name] && ND.log[r.name].id ? 'Log tự gửi lên máy chủ để cả tỉnh cùng xem.' : 'Đăng nhập trước khi đo thì log được gửi lên cho cả tỉnh cùng xem.') + '</div>'); if (N.auto) $('rlt').onclick = startRec;
   if (r.n) { $('rbc').onclick = function () { closeSheet(); trangLog(r.name); }; $('rpt').onclick = function () { closeSheet(); XO.muc('opt'); page('opt'); opt.chon(r.name); }; }
 };
 /* Người đo: gắn vào từng log lúc bắt đầu đo, đổi tài khoản sau đó không làm đổi. tk = 1: lấy từ tài khoản đăng nhập nên không sửa tay. */
 var ND = (function () { try { return JSON.parse(localStorage.getItem('nguoido')) || {}; } catch (e) { return {}; } })();
 ND.log = ND.log || {};
 function luuNd() { try { localStorage.setItem('nguoido', JSON.stringify(ND)); } catch (e) { toast('Bộ nhớ đầy, chưa lưu được tên người đo'); } }
-function tenLog(n) { var q = ND.log[n]; return q ? q.ten : ''; }
+function mTinh(n) { return n.slice(0, 5) === 'tinh:' ? logT.meta(n.slice(5)) : null; }      // log mở từ máy chủ của tỉnh mang tên tinh:mã
+function tenLog(n) { var m = mTinh(n), q = ND.log[n]; return m ? m.nguoi : q ? q.ten : ''; }
+function tenFile(n) { var m = mTinh(n); return m ? logT.tenFile(m) : n.replace(/\.jsonl$/, ''); }
 function tenLogs(l) { return l.map(tenLog).filter(function (t, i, a) { return t && a.indexOf(t) === i; }).join(', '); }
-function ganNguoi(n) { if (!n || ND.log[n] || !may) return; var u = may.nguoi(), t = u ? u.ten : ND.ten; if (!t) return; ND.log[n] = u ? { ten: t, tk: 1 } : { ten: t }; luuNd(); }
+function ganNguoi(n) { if (!n || ND.log[n] || !may) return; var u = may.nguoi(), t = u ? u.ten : ND.ten; if (!t) return; ND.log[n] = u ? logT.nhan({ ten: t, tk: 1 }) : { ten: t }; luuNd(); }
 /* Dòng người đo của một log. Chưa có tên, hoặc tên gõ tay, thì điền và sửa được ngay tại chỗ. */
 function oNguoi(e, n, xong) {
-  var q = ND.log[n], u = may.nguoi(); e.innerHTML = '<div class="nd"><span>' + (q ? 'Người đo: <b>' + E(q.ten) + '</b>' : 'Chưa có tên người đo') + '</span>' + (q && q.tk ? '' : '<button class="x">' + (q ? 'Sửa' : 'Điền tên') + '</button>') + '</div>';
+  var q = ND.log[n], u = may.nguoi(); e.innerHTML = '<div class="ng"><span>' + (q ? 'Người đo: <b>' + E(q.ten) + '</b>' : 'Chưa có tên người đo') + '</span>' + (q && (q.tk || q.id) ? '' : '<button class="x">' + (q ? 'Sửa' : 'Điền tên') + '</button>') + '</div>';
   var b = e.querySelector('.x'); if (b) b.onclick = function () {
     var tr = JSON.parse(N.listLogs() || '[]').filter(function (f) { return f.name !== n && !ND.log[f.name]; }).map(function (f) { return f.name; });
     e.innerHTML = '<div class="hang"><label class="o"><span>Họ tên người đo</span><input type="text" maxlength="60" autocomplete="name"></label><button class="b p">Lưu</button></div>' + (tr.length ? '<label class="f"><span>Dùng cho cả ' + tr.length + ' log khác chưa có tên</span><input type="checkbox"></label>' : '');
@@ -367,7 +369,7 @@ function oNguoi(e, n, xong) {
 }
 /* Đọc log theo từng đợt ngắn để giao diện không bị đứng. from: bỏ qua số dòng đã đọc lần trước. */
 function readLog(name, from, full) {
-  return readFile('log/' + encodeURIComponent(name)).then(function (t) {
+  return (mTinh(name) ? logT.doc(name.slice(5)) : readFile('log/' + encodeURIComponent(name))).then(function (t) {
     var l = t.split('\n'), o = [], i = from || 0, n = l.length - 1;       // dòng cuối rỗng, hoặc bị cắt nếu máy tắt nguồn
     if (n - i > 4000) toast('Đang đọc log ' + n + ' điểm');
     return new Promise(function (ok) {
@@ -389,14 +391,32 @@ function replayRec() {
     if (r.miss) replayRec();
   }, function () { r.sync = false; });
 }
-window.onResumeApp = function () { mapAuto(); may.dongBo(); if (S.rec && S.index) replayRec(); };
+window.onResumeApp = function () { mapAuto(); may.dongBo(); logT.day(); if (S.rec && S.index) replayRec(); };
 function b0(d, n) { var l = d.querySelectorAll('button'), e = l[4]; e.parentNode.insertBefore(e, l[1]); e.dataset.bc = n; e.onclick = function () { trangLog(n); }; }
-function hoiXoa(n, dang) {
-  var e = $('xhet'); e.className = 'box'; e.innerHTML = '<b>Xoá ' + n + ' log?</b><p class="sub">Log chỉ lưu trong máy này, xoá rồi không lấy lại được. Cần giữ log nào thì xuất KMZ hoặc CSV trước.' + (dang ? ' Log đang ghi được giữ lại.' : '') + '</p><div class="btns"><button class="b r" id="xhy">Xoá ' + n + ' log</button><button class="b" id="xhk">Không xoá</button></div>';
+var tabLog = 'may';
+function giuLog() { var y = $('p-log').scrollTop; renderLogs(); $('p-log').scrollTop = y; }
+/* Log của cả tỉnh trên máy chủ */
+function veTinh(o) {
+  var h = document.createElement('div'), tim = '', hen; h.innerHTML = '<input id="ltk" type="text" autocomplete="off" placeholder="Tìm người đo, xã hoặc ngày, ví dụ 20261229"><div id="lts"></div><div id="ltm"></div>'; o.appendChild(h);
+  $('ltk').oninput = function () { var v = this.value.trim(); clearTimeout(hen); hen = setTimeout(function () { tim = v; tai(0); }, 400); }; tai(0);
+  function tai(truoc) {
+    var s = $('lts'), cu = tim; if (!truoc) s.innerHTML = '<p class="sub">Đang tải</p>'; $('ltm').innerHTML = '';
+    logT.ds(truoc, tim).then(function (r) {
+      if (!s.isConnected || cu !== tim) return; if (!truoc) s.innerHTML = (r.day >= 70 ? '<p class="sub alert">Kho log trên máy chủ đã dùng ' + r.day + '%. Admin nên xoá bớt log cũ.</p>' : '') + (r.l.length ? '' : '<p class="sub">' + (tim ? 'Không tìm thấy log nào.' : 'Tỉnh chưa có log nào trên máy chủ. Ai đăng nhập rồi đo thì log tự gửi lên đây khi bấm Dừng.') + '</p>');
+      r.l.forEach(function (m) { s.appendChild(theLog({ name: 'tinh:' + m.id, size: m.byte }, m)); }); if (r.l.length === 50) { $('ltm').innerHTML = '<div class="btns"><button class="b">Xem thêm</button></div>'; $('ltm').querySelector('button').onclick = function () { tai(r.l[49].luc); }; }
+    }, function (e) { if (s.isConnected) s.innerHTML = '<p class="sub">' + E(e.message) + '</p>'; });
+  }
+}
+function hoiXoa(cu, dang) {
+  var n = cu.length, gui = cu.filter(function (f) { var q = ND.log[f.name]; return q && q.g === 1; }).length, e = $('xhet'); e.className = 'box'; e.innerHTML = '<b>Xoá ' + n + ' log trong máy này?</b><p class="sub">' + (gui ? gui + ' log đã gửi lên máy chủ thì cả tỉnh vẫn xem được. ' : '') + (n > gui ? (gui ? n - gui + ' log còn lại' : 'Các log này') + ' chỉ có trong máy, xoá rồi không lấy lại được. Cần giữ log nào thì xuất KMZ hoặc CSV trước.' : '') + (dang ? ' Log đang ghi được giữ lại.' : '') + '</p><div class="btns"><button class="b r" id="xhy">Xoá ' + n + ' log</button><button class="b" id="xhk">Không xoá</button></div>';
   e.querySelector('#xhk').onclick = renderLogs; return e;
 }
 function renderLogs() {
-  var l = JSON.parse(N.listLogs()), o = $('logs'); o.innerHTML = l.length ? '' : '<p class="sub">Chưa có log nào. Bấm ' + (N.auto ? 'Bắt đầu đo' : 'Ghi log') + ' ở màn hình Bản đồ để bắt đầu.</p>';
+  var o = $('logs'), u = logT.nguoi(), tb = ''; if (!u) tabLog = 'may';
+  if (u) tb = '<div class="chips"><button data-t="may" class="' + (tabLog === 'may' ? 'on' : '') + '">Trong máy</button><button data-t="tinh" class="' + (tabLog === 'tinh' ? 'on' : '') + '">Cả tỉnh ' + E(u.tinh) + '</button></div>';
+  if (tabLog === 'tinh') { o.innerHTML = tb; gan(); veTinh(o); return; }
+  var l = JSON.parse(N.listLogs()); o.innerHTML = tb + (l.length ? '' : '<p class="sub">Chưa có log nào. Bấm ' + (N.auto ? 'Bắt đầu đo' : 'Ghi log') + ' ở màn hình Bản đồ để bắt đầu.</p>'); gan();
+  function gan() { o.querySelectorAll('[data-t]').forEach(function (b) { b.onclick = function () { tabLog = b.dataset.t; renderLogs(); }; }); }
   if (N.manual && !N.auto) {
     var g = document.createElement('div'); g.className = 'box';
     g.innerHTML = '<b>Log tự động bằng Phím tắt</b><p class="sub">Phím tắt mở Field Test, tự chụp và đọc màn hình theo chu kỳ, ghi kèm toạ độ. Nhập file đó vào đây để xem đường nối tới từng cell.</p><div class="btns"><button class="b p">Nhập file Phím tắt</button></div>';
@@ -405,18 +425,23 @@ function renderLogs() {
   }
   var cu = l.filter(function (f) { return !S.rec || S.rec.name !== f.name; });
   if (cu.length > 1) {
-    var xh = document.createElement('div'); xh.className = 'nd'; xh.id = 'xhet'; xh.innerHTML = '<span>' + l.length + ' log trong máy</span><button class="x r">Xoá tất cả log</button>';
+    var xh = document.createElement('div'); xh.className = 'ng'; xh.id = 'xhet'; xh.innerHTML = '<span>' + l.length + ' log trong máy</span><button class="x r">Xoá tất cả trong máy</button>';
     xh.querySelector('button').onclick = function () {      // log chỉ nằm trong máy này: xoá là mất hẳn, nên hỏi lại và bỏ qua log đang ghi
-      var e = hoiXoa(cu.length, !!S.rec); e.querySelector('#xhy').onclick = function () {
+      var e = hoiXoa(cu, !!S.rec); e.querySelector('#xhy').onclick = function () {
         cu.forEach(function (f) { if (S.rec && S.rec.name === f.name) return; N.deleteLog(f.name); delete ND.log[f.name]; }); luuNd(); if (S.viewLog) dongLog(); renderLogs(); toast('Đã xoá ' + cu.length + ' log');
       };
     };
     o.appendChild(xh);
   }
-  l.forEach(function (f) {
+  l.forEach(function (f) { o.appendChild(theLog(f)); });
+}
+function ngayGio(a, b) { var x = C.stamp(a), y = C.stamp(b); return x.slice(8, 10) + '/' + x.slice(5, 7) + '/' + x.slice(0, 4) + ' ' + x.slice(11, 16) + ' đến ' + y.slice(11, 16); }
+/* Một log. m: thông tin trên máy chủ, có khi xem log của cả tỉnh. */
+function theLog(f, m) {
+    var q = m ? null : ND.log[f.name], ghi = S.rec && S.rec.name === f.name, gui = !m && logT.nguoi() && !ghi, tt = !gui || !q ? '' : q.g === 1 ? ' · cả tỉnh xem được' : logT.cho(f) ? ' · chờ gửi lên tỉnh' : '';
     var d = document.createElement('div'); d.className = 'box';
-    d.innerHTML = '<b>' + E(f.name.replace(/\.jsonl$/, '')) + '</b><div class="sub">' + Math.max(1, Math.round(f.size / 1024)) + ' KB' + (S.rec && S.rec.name === f.name ? ' · đang ghi' : '') + '</div><div class="ndo"></div><div class="sum"></div><div class="btns"><button class="b p">Xem trên bản đồ</button><button class="b">Xuất KMZ</button><button class="b">Xuất CSV</button><button class="b r">Xoá</button><button class="b">Báo cáo một trang</button></div>';
-    b0(d, f.name); var b = d.querySelectorAll('button:not([data-bc])'), base = f.name.replace(/\.jsonl$/, ''); oNguoi(d.querySelector('.ndo'), f.name, function () { var y = $('p-log').scrollTop; renderLogs(); $('p-log').scrollTop = y; });
+    d.innerHTML = (m ? '<b>' + E(m.noi || tenFile(f.name)) + '</b><div class="sub">' + E(ngayGio(m.luc, m.den) + ' · ' + m.so + ' điểm') + '</div>' : '<b>' + E(tenFile(f.name)) + '</b><div class="sub">' + Math.max(1, Math.round(f.size / 1024)) + ' KB' + (ghi ? ' · đang ghi' : tt) + '</div>' + (gui && q && q.loi ? '<div class="sub alert">' + E('Chưa gửi lên tỉnh: ' + q.loi) + '</div>' : '')) + '<div class="ndo"></div><div class="sum"></div><div class="btns"><button class="b p">Xem trên bản đồ</button><button class="b">Xuất KMZ</button><button class="b">Xuất CSV</button><button class="b r">Xoá</button><button class="b">Báo cáo một trang</button></div>';
+    b0(d, f.name); var b = d.querySelectorAll('button:not([data-bc])'), base = tenFile(f.name); if (m) d.querySelector('.ndo').innerHTML = '<div class="ng"><span>Người đo: <b>' + E(m.nguoi) + '</b>' + (m.boi !== m.nguoi ? ', ' + E(m.boi) + ' gửi' : '') + '</span></div>'; else oNguoi(d.querySelector('.ndo'), f.name, giuLog);
     var go = function (fn) { return function () { readLog(f.name).then(function (x) { if (!x.length) throw new Error('Log chưa có mẫu đo nào'); d.querySelector('.sum').innerHTML = sumHtml(x); fn(x); }).catch(function (e) { toast(e.message); }); }; };
     b[0].onclick = go(function (x) {
       closeSheet(); S.viewLog = f.name; trail.clear(); trail.addAll(x.map(function (a) { return pointOf(a, a.line); })); page('map'); renderRec();
@@ -424,9 +449,10 @@ function renderLogs() {
     });
     b[1].onclick = go(function (x) { N.save(base + '.kmz', C.toKml(x, base, tenLog(f.name))); });
     b[2].onclick = go(function (x) { N.save(base + '.csv', C.toCsv(x, tenLog(f.name))); });
-    b[3].onclick = function () { if (S.rec && S.rec.name === f.name) { toast('Hãy dừng ghi trước khi xoá'); return; } if (b[3].dataset.ok) { N.deleteLog(f.name); delete ND.log[f.name]; luuNd(); renderLogs(); } else { b[3].dataset.ok = 1; b[3].textContent = 'Bấm lần nữa để xoá'; } };
-    o.appendChild(d);
-  });
+    if (m && !m.cua && !may.la('admin')) b[3].remove();
+    if (gui && (!q || !q.id || q.g > 1)) { var g = document.createElement('button'); g.className = 'b'; g.textContent = 'Gửi lên tỉnh'; g.onclick = function () { ND.log[f.name] = logT.nhan(ND.log[f.name] || { ten: may.nguoi().ten, tk: 1 }); luuNd(); toast(navigator.onLine === false ? 'Log sẽ gửi khi có mạng' : 'Đang gửi log lên máy chủ'); giuLog(); logT.day(); }; b[3].parentNode.insertBefore(g, b[3]); }
+    b[3].onclick = m ? function () { if (!b[3].dataset.ok) { b[3].dataset.ok = 1; b[3].textContent = 'Bấm lần nữa, cả tỉnh sẽ không xem được'; return; } b[3].disabled = true; logT.xoa(m.id).then(function () { d.remove(); toast('Đã xoá log trên máy chủ'); }, function (e) { b[3].disabled = false; toast(e.message); }); } : function () { if (S.rec && S.rec.name === f.name) { toast('Hãy dừng ghi trước khi xoá'); return; } if (b[3].dataset.ok) { N.deleteLog(f.name); delete ND.log[f.name]; luuNd(); renderLogs(); } else { b[3].dataset.ok = 1; b[3].textContent = 'Bấm lần nữa để xoá'; } };
+    return d;
 }
 /* Báo cáo một trang của một lần đo tuyến, kèm những chỗ cần xử lý do phần phân tích tìm ra. */
 var dangBc = false;
@@ -436,7 +462,7 @@ function trangLog(name) {
     if (!x.some(function (a) { return a.pos; })) throw new Error('Log chưa có điểm đo nào có toạ độ');
     return opt.phanTich(x).catch(function () { return null; }).then(function (r) {
       var s = C.summarize(x), n = Math.max(1, s.n), pt = function (v) { return Math.round(v / n * 100) + '%'; }, tot = s.cls[0] + s.cls[1], tb = s.cls[2], yeu = s.cls[3] + s.cls[4], q = x.filter(function (a) { return a.main && C.noiseOf(a.main).idx >= 0; }), nh = q.filter(function (a) { return C.noiseOf(a.main).idx >= 3; }).length, p0 = x.filter(function (a) { return a.pos; }), giua = p0[p0.length >> 1].pos, l = r ? r.items : [], gio = function (t) { return C.stamp(t).slice(11, 16); }, ng = C.stamp(x[0].t).slice(0, 10).split('-').reverse().join('/');
-      XO.baoCao({ file: name.replace(/\.jsonl$/, ''), loai: 'Báo cáo đo tuyến', ten: opt.place(giua) || 'Tuyến đo ' + ng, dong: ['Đo ngày ' + ng + ', từ ' + gio(x[0].t) + ' đến ' + gio(x[x.length - 1].t), s.n + ' điểm trên ' + km(s.len) + ', bắt ' + s.cells + ' cell, đổi cell ' + s.changes + ' lần'].concat(tenLog(name) ? 'Người đo: ' + tenLog(name) : []), diem: x, tram: [],
+      XO.baoCao({ file: tenFile(name), loai: 'Báo cáo đo tuyến', ten: opt.place(giua) || 'Tuyến đo ' + ng, dong: ['Đo ngày ' + ng + ', từ ' + gio(x[0].t) + ' đến ' + gio(x[x.length - 1].t), s.n + ' điểm trên ' + km(s.len) + ', bắt ' + s.cells + ' cell, đổi cell ' + s.changes + ' lần'].concat(tenLog(name) ? 'Người đo: ' + tenLog(name) : []), diem: x, tram: [],
         hop: [['Mức thu trung bình', s.avg == null ? '-' : Math.round(s.avg) + ' dBm'], ['Sóng tốt', pt(tot)], ['Sóng yếu', pt(yeu)], ['Mất sóng', pt(s.noSig)]],
         ket: !r ? 'Chưa phân tích được các chỗ cần xử lý' : l.length ? l.length + ' chỗ cần xử lý' : 'Không thấy chỗ nào cần xử lý',
         giai: 'Sóng tốt (từ -95 dBm) ' + pt(tot) + ', trung bình ' + pt(tb) + ', yếu (dưới -105 dBm) ' + pt(yeu) + ', mất sóng ' + pt(s.noSig) + ' số điểm đo.' + (q.length ? ' Bị nhiễu ' + Math.round(nh / q.length * 100) + '% số điểm có số đo nhiễu.' : '') + (l.length > 5 ? ' Dưới đây là 5 chỗ đầu, danh sách đủ nằm trong mục Phân tích log đo.' : ''),
@@ -553,7 +579,7 @@ function legend() {      // bấm để đổi cách tô vết đo: mức thu ho
   $('legend').querySelectorAll('button').forEach(function (b, i) { b.onclick = function () { P.nhieu = !!i; save(); legend(); renderCard(); }; });
 }
 legend();
-var XO = { $: $, N: N, S: S, map: map, base: base, km: km, toast: toast, readFile: readFile, readLog: readLog, tenLog: tenLog, tenLogs: tenLogs, sheet: sheet, closeSheet: closeSheet, page: page, shortName: shortName, sectorPts: sectorPts, unfollow: function () { P.follow = false; $('bMe').classList.remove('on'); } };
+var XO = { $: $, N: N, S: S, map: map, base: base, km: km, toast: toast, readFile: readFile, readLog: readLog, ND: ND, luuNd: luuNd, sanSang: function () { return daMo; }, veLog: function () { var a = document.activeElement; if ($('p-log').classList.contains('on') && tabLog === 'may' && !$('xhy') && !(a && a.tagName === 'INPUT' && $('logs').contains(a))) giuLog(); }, tenLog: tenLog, tenLogs: tenLogs, sheet: sheet, closeSheet: closeSheet, page: page, shortName: shortName, sectorPts: sectorPts, unfollow: function () { P.follow = false; $('bMe').classList.remove('on'); } };
 var opt = OptUI(XO);
 XO.terrain = opt.terrain; XO.planned = opt.planned; XO.place = opt.place; XO.cho = opt.cho; XO.stamp = opt.stamp; XO.csv = opt.csv; XO.huong = huong; XO.toiUu = opt.phanTich; XO.startRec = startRec; XO.stopRec = stopRec; XO.dongLog = dongLog;
 XO.bao = bao; XO.baoCao = BaoCao(XO);
@@ -564,7 +590,7 @@ XO.muc = function (k) {
 XO.lop = function (t) { if ((S.lop || null) !== (t || null)) { S.lop = t || null; drawSites(); } };
 XO.bar = function (t, off) { var e = $('lop'); e.hidden = false; e.querySelector('span').textContent = t; e.querySelector('button').onclick = function () { e.hidden = true; closeSheet(); off(); }; };
 var den = DenUI(XO), ss = SoSanhUI(XO), pci = PciUI(XO); XO.pci = pci; XO.chep = chep; XO.nguon = function (t, s) { SRC[t] = s; save(); }; XO.napCel = function () { return loadCels().then(function () { if ($('p-set').classList.contains('on')) renderSet(); }); };
-var may = XO.may = May(XO), phieu = XO.phieu = PhieuUI(XO), pa = PhanAnhUI(XO);
+var may = XO.may = May(XO), logT = LogTinh(XO), phieu = XO.phieu = PhieuUI(XO), pa = PhanAnhUI(XO);
 document.querySelectorAll('.seg button').forEach(function (b) { b.onclick = function () { XO.muc(b.dataset.s); }; });
 function chep(s, xong) {
   function cu() { var e = document.createElement('textarea'); e.value = s; e.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(e); e.focus(); e.select(); e.setSelectionRange(0, s.length); var ok = false; try { ok = document.execCommand('copy'); } catch (x) { } e.remove(); toast(ok ? xong : 'Máy không cho chép'); }

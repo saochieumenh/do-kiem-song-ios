@@ -108,8 +108,9 @@ nav button{position:relative}nav .co-moi::after{content:'';position:absolute;top
 #chup{position:fixed;top:0;right:0;bottom:0;left:0;z-index:950;background:var(--bg);overflow-y:auto}#chup .bar{background:#fff;align-items:center}.pad2{padding:16px}.so{font-size:22px;font-weight:700;margin-top:6px}.mk{user-select:text;-webkit-user-select:text;font-family:ui-monospace,monospace;font-size:14.5px}
 /* WebView cũ (trước Chrome 84) không hiểu gap trong flex: thay bằng lề */
 .kogap .btns>*,.kogap .chips>*,.kogap .lc>*,.kogap .ab>*,.kogap .al>*,.kogap .bar>*,.kogap .hang>*{margin-right:8px}.kogap .btns>*,.kogap .lc>*,.kogap .al>*{margin-bottom:8px}
-.kogap .sh>:first-child,.kogap .f>:first-child,.kogap .pt>:first-child,.kogap .nd>:first-child,.kogap #lop>:first-child,.kogap .big>:first-child,.kogap .hs>:first-child,.kogap .ho>:first-child,.kogap .chips button>:first-child,.kogap #bRec>:first-child{margin-right:12px}.kogap #fabs>*+*{margin-top:10px}.kogap .nt>*+*{margin-left:3px}
+.kogap .sh>:first-child,.kogap .f>:first-child,.kogap .pt>:first-child,.kogap .nd>:first-child,.kogap .ng>:first-child,.kogap #lop>:first-child,.kogap .big>:first-child,.kogap .hs>:first-child,.kogap .ho>:first-child,.kogap .chips button>:first-child,.kogap #bRec>:first-child{margin-right:12px}.kogap #fabs>*+*{margin-top:10px}.kogap .nt>*+*{margin-left:3px}
 
-.nd{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:14px;color:var(--mut)}.nd b{color:var(--ink)}.nd .x{min-height:44px;padding:0 10px}.box .ndo .f,.ndo .hang{margin-bottom:6px}
-.nd .x.r{color:var(--bad,#c4122f)}#xhet.nd{justify-content:space-between;margin:-6px 0 8px}
+.ng{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:14px;color:var(--mut)}.ng b{color:var(--ink)}.ng .x{min-height:44px;padding:0 10px}.box .ngo .f,.ngo .hang{margin-bottom:6px}
+.ng .x.r{color:var(--bad,#c4122f)}#xhet.ng{justify-content:space-between;margin:-6px 0 8px}
+#logs .chips{margin-bottom:12px}#ltk{width:100%;margin-bottom:12px}
 nav{padding-bottom:env(safe-area-inset-bottom)}main{margin-top:env(safe-area-inset-top)}#find,#bc,#chup{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}input,select{font-size:16px!important}

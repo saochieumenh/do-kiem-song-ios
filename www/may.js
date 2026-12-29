@@ -17,7 +17,7 @@ var kho = { luu: function (p) { return tx('readwrite', function (s) { return s.p
 function loiMang() { var e = new Error('Chưa nối được máy chủ, kiểm tra mạng rồi thử lại'); e.mang = true; return e; }
 function goi(m, p, b, tho) {
   // Ảnh và cellfile nặng: sóng yếu cần nhiều thời gian hơn
-  var c = new AbortController(), t = setTimeout(function () { c.abort(); }, /anh\/|^cellfile/.test(p) ? 240000 : 45000), the = tk && tk.the, h = {}; if (the) h.Authorization = 'Bearer ' + the;
+  var c = new AbortController(), t = setTimeout(function () { c.abort(); }, /anh\/|^cellfile|^log\//.test(p) ? 240000 : 45000), the = tk && tk.the, h = {}; if (the) h.Authorization = 'Bearer ' + the;
   return fetch(GOC + p, { method: m, headers: h, body: b == null ? undefined : typeof b === 'string' ? b : JSON.stringify(b), signal: c.signal, cache: 'no-store' }).then(function (r) {
     return r.text().catch(function () { throw loiMang(); }).then(function (s) {
       if (r.ok) { if (tho) return s; try { return JSON.parse(s); } catch (e) { throw loiMang(); } }      // Wi-Fi bắt đăng nhập trả về trang web thay cho dữ liệu
