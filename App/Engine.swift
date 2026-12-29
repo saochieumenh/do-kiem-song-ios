@@ -20,7 +20,16 @@ final class Engine: NSObject, CLLocationManagerDelegate {
     private var lastAlive: Date?, ranh = Date()
     /// Phần đọc màn hình còn chạy. Bật một lần dùng cho nhiều lượt đo.
     private(set) var live = false
-    /// Gọi trên main khi đọc màn hình bật mà không ghi quá 15 phút
+    /// Tên nút trên bảng của iOS: từ iOS 27 đổi từ phát sóng sang chia sẻ
+    static let nut: String = { if #available(iOS 27, *) { return "Bắt đầu chia sẻ" }; return "Bắt đầu phát sóng" }()
+    /// Không ghi lâu chừng này thì tự tắt đọc màn hình. Để dài cho đủ lúc đi giữa các điểm đo và nghỉ trưa, vì bật lại phải bấm bảng của iOS.
+    private let han: TimeInterval = {
+        #if targetEnvironment(simulator)
+        let t = UserDefaults.standard.double(forKey: "han"); if t > 0 { return t }
+        #endif
+        return 3 * 3600
+    }()
+    /// Gọi trên main khi đọc màn hình bật mà không ghi quá thời gian trên
     var onHetGio: (() -> Void)?
     #if targetEnvironment(simulator)
     var onLenh: ((String) -> Void)?      // bài thử tự động sai giao diện bấm nút
@@ -107,7 +116,7 @@ final class Engine: NSObject, CLLocationManagerDelegate {
         lm.startUpdatingLocation(); locating = true
     }
     private func rest() {
-        guard locating, UIApplication.shared.applicationState == .background, file == nil else { idleSince = nil; return }
+        guard locating, UIApplication.shared.applicationState == .background, file == nil, !live else { idleSince = nil; return }
         let s = idleSince ?? Date(); idleSince = s
         if -s.timeIntervalSinceNow > 90, -(lastFrame ?? .distantPast).timeIntervalSinceNow > 90 { lm.stopUpdatingLocation(); locating = false; idleSince = nil }
     }
@@ -133,8 +142,12 @@ final class Engine: NSObject, CLLocationManagerDelegate {
 
     private func tick() {
         rest()
-        if live, -(lastAlive ?? .distantPast).timeIntervalSinceNow > 14 { live = false; onStatus?() }
-        if file != nil, !tam { ranh = Date() } else if live, -ranh.timeIntervalSinceNow > 900 { onHetGio?() }
+        if live, -(lastAlive ?? .distantPast).timeIntervalSinceNow > 14 {
+            live = false; onStatus?()
+            // Khoá màn hình hoặc bấm nút đỏ thì iOS dừng chia sẻ. Báo ngay để khỏi chạy cả đoạn mà không có số đo.
+            if file != nil, !tam { Engine.ghiThu("mất chia sẻ màn hình"); say("Đã mất chia sẻ màn hình. Mở app để bật lại.") }
+        }
+        if file != nil, !tam { ranh = Date() } else if live, -ranh.timeIntervalSinceNow > han { onHetGio?() }
         var s: [String: Any] = ["t": Int(Date().timeIntervalSince1970 * 1000), "sig": [Any]()]
         // Đứng yên thì iOS có thể ngừng báo vị trí mới, nên giữ vị trí cũ lâu hơn khi máy không di chuyển
         if let l = loc, l.horizontalAccuracy >= 0, -l.timestamp.timeIntervalSinceNow < (l.speed < 1 ? 600 : 30) {

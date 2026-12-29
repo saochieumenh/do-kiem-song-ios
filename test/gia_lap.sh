@@ -54,6 +54,13 @@ xcrun simctl io "$DEV" screenshot kq/4g-dung.png
 lenh "document.getElementById('bRec').click()"; gui 2; test "$(so)" = 2; xcrun simctl io "$DEV" screenshot kq/4h-luot-2.png; echo "KQ: lượt hai ghi luôn, không phải bật lại"
 lenh "document.getElementById('bRec').click()"; lenh "document.getElementById('bAuto').click()"; python3 test/gui_anh.py nhip | tee kq/tra-loi.txt; grep -q "b'S'" kq/tra-loi.txt; echo "KQ: tắt đọc màn hình"
 xcrun simctl io "$DEV" screenshot kq/4i-tat.png
+# Đang ghi mà mất chia sẻ thì phải báo; không ghi quá hạn thì tự tắt, chưa tới hạn thì vẫn giữ
+xcrun simctl terminate "$DEV" $ID; rm -f "$DATA/Documents/logs/debug.txt"
+xcrun simctl launch "$DEV" $ID -log -han 24; sleep 8; python3 test/gui_anh.py nhip; sleep 20; grep -q "mất chia sẻ" "$DATA/Documents/logs/debug.txt"; echo "KQ: mất chia sẻ thì báo"
+lenh "document.querySelector('nav [data-p=map]').click();document.getElementById('bRec').click()"
+xcrun simctl launch "$DEV" com.apple.Preferences
+for i in 1 2 3; do python3 test/gui_anh.py nhip | tee kq/tra-loi.txt; sleep 3; done; grep -q "b''" kq/tra-loi.txt; echo "KQ: chưa tới hạn thì giữ"
+for i in $(seq 9); do python3 test/gui_anh.py nhip | tee kq/tra-loi.txt; sleep 3; done; grep -q "b'S'" kq/tra-loi.txt; echo "KQ: quá hạn thì tự tắt"
 rm -f "$DATA"/Documents/logs/*.jsonl
 python3 - <<'P'
 import glob, json

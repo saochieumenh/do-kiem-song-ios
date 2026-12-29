@@ -17,6 +17,7 @@ final class MiniMap: NSObject, AVPictureInPictureControllerDelegate, AVPictureIn
         map.onReady = { [weak self] in self?.redraw() }
         view.layer.addSublayer(layer)
         layer.videoGravity = .resizeAspect
+        layer.preventsDisplaySleepDuringVideoPlayback = true      // đang mở Field Test thì màn hình không tự khoá, khoá là mất chia sẻ
         guard AVPictureInPictureController.isPictureInPictureSupported() else { return }
         let p = AVPictureInPictureController(contentSource: .init(sampleBufferDisplayLayer: layer, playbackDelegate: self))
         p.delegate = self

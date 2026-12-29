@@ -2,7 +2,7 @@ import ReplayKit
 import UIKit
 
 /// Bảng bắt đầu đo. Mở ra là tự bật cửa sổ nổi và gọi bảng phát sóng của iOS, có hình thì tự sang Field Test.
-/// iOS buộc người dùng tự bấm "Bắt đầu phát sóng". App không được tự gọi mã, nên mở Field Test qua một phím tắt tên "Field Test" (máy tiếng Việt gọi ứng dụng này là Thực nghiệm).
+/// iOS buộc người dùng tự bấm nút bắt đầu trên bảng đó (Engine.nut), app không bấm thay được. App không được tự gọi mã, nên mở Field Test qua một phím tắt tên "Field Test" (máy tiếng Việt gọi ứng dụng này là Thực nghiệm).
 final class AutoPanel: UIViewController {
     static let ma = "*3001#12345#*"
     /// Cách mở Field Test: "tat" qua phím tắt, "ma" tự gọi mã, rỗng là chưa hỏi
@@ -39,7 +39,7 @@ final class AutoPanel: UIViewController {
         if let u = Bundle.main.builtInPlugInsURL, let e = try? FileManager.default.contentsOfDirectory(at: u, includingPropertiesForKeys: nil) { pick.preferredExtension = e.compactMap { Bundle(url: $0)?.bundleIdentifier }.first }
         pick.isHidden = true
         let body = UIFont.systemFont(ofSize: 16)
-        for v in [label("1. Bấm Bắt đầu phát sóng trên bảng của iOS, rồi bấm ra ngoài bảng để đóng.\n2. App tự mở Field Test, hoặc báo gọi mã nếu chưa cài phím tắt.\nChỉ làm một lần đầu buổi. Các lượt sau chỉ cần bấm Bắt đầu đo, hoặc bấm nút chạy trên cửa sổ nổi.", body), state,
+        for v in [label("1. Bấm \(Engine.nut) trên bảng của iOS, rồi bấm ra ngoài bảng để đóng.\n2. App tự mở Field Test, hoặc báo gọi mã nếu chưa cài phím tắt.\nChỉ làm một lần đầu buổi, lượt sau không hiện bảng này nữa. Đừng khoá màn hình giữa buổi, vì khoá máy thì iOS dừng chia sẻ.", body), state,
                   button("Bắt đầu lại") { [weak self] in self?.batDau() },
                   button("Đổi cách mở Field Test", phu: true) { [weak self] in self?.hoi(true) }] as [UIView] { chinh.addArrangedSubview(v) }
         for v in [label("Cài một lần: app tự mở Field Test", .systemFont(ofSize: 18, weight: .bold)),
@@ -79,7 +79,7 @@ final class AutoPanel: UIViewController {
     private func batDau() {
         mini.pip?.startPictureInPicture()
         if Engine.shared.live { moFieldTest(); return }     // đang đọc màn hình sẵn
-        cho = Date(); bao("Đang chờ bấm Bắt đầu phát sóng.")
+        cho = Date(); bao("Đang chờ bấm \(Engine.nut).")
         // Chờ cửa sổ nổi hiện xong rồi mới gọi bảng của iOS
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in self?.pick.subviews.compactMap { $0 as? UIButton }.first?.sendActions(for: .touchUpInside) }
     }

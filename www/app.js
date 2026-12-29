@@ -286,7 +286,7 @@ $('bRec').onclick = function () {
   if (S.rec && Date.now() - S.rec.t < 1500) return;      // chạm hai lần liền: dịch vụ ghi chưa kịp chạy
   if (!S.rec) { startRec(); return; }
   var r = S.rec; stopRec(); if (pa.dangDo()) return;
-  var e = sheet('<div class="sh"><div><b>Đã lưu log đo</b><div class="sub">' + E(r.n + ' điểm. Xem lại ở mục Nhật ký.' + (N.auto ? ' Đọc màn hình vẫn bật cho lượt sau, tự tắt sau 15 phút.' : '')) + '</div></div><button class="x">Đóng</button></div>' + (r.n || N.auto ? '<div class="btns">' + (N.auto ? '<button class="b p" id="rlt">Đo lượt tiếp</button>' : '') + (r.n ? '<button class="b' + (N.auto ? '' : ' p') + '" id="rbc">Báo cáo một trang</button><button class="b" id="rpt">Tìm chỗ cần xử lý</button>' : '') + '</div>' : ''));
+  var e = sheet('<div class="sh"><div><b>Đã lưu log đo</b><div class="sub">' + E(r.n + ' điểm. Xem lại ở mục Nhật ký.' + (N.auto ? ' Đọc màn hình vẫn bật cho lượt sau, chỉ tự tắt khi 3 giờ không ghi.' : '')) + '</div></div><button class="x">Đóng</button></div>' + (r.n || N.auto ? '<div class="btns">' + (N.auto ? '<button class="b p" id="rlt">Đo lượt tiếp</button>' : '') + (r.n ? '<button class="b' + (N.auto ? '' : ' p') + '" id="rbc">Báo cáo một trang</button><button class="b" id="rpt">Tìm chỗ cần xử lý</button>' : '') + '</div>' : ''));
   if (N.auto) $('rlt').onclick = startRec;
   if (r.n) { $('rbc').onclick = function () { closeSheet(); trangLog(r.name); }; $('rpt').onclick = function () { closeSheet(); XO.muc('opt'); page('opt'); opt.chon(r.name); }; }
 };
