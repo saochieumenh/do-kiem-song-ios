@@ -15,7 +15,7 @@ function render() {
   if (l.length < 2 && !r) { o.innerHTML = '<div class="box"><b>So sánh trước và sau khi chỉnh</b><p class="sub">Cần ít nhất hai log đo trên cùng một tuyến, một log trước và một log sau khi chỉnh tilt hoặc azimuth. Hiện máy có ' + l.length + ' log.</p></div>'; return; }
   h = '<div class="box"><b>So sánh trước và sau khi chỉnh</b><p class="sub">Đánh dấu log đo trước và log đo sau trên cùng tuyến. Nên dùng cùng một máy, cùng chỗ đặt máy và cùng chế độ mạng.</p>' + l.slice(0, 30).map(function (f) {
     function nut(k, t) { return '<button data-c="' + k + '" data-f="' + E(f.name) + '" class="' + (pick[k][f.name] ? 'on' : '') + '">' + t + '</button>'; }
-    return '<div class="f"><span>' + E(cat(f.name)) + '<div class="sub">' + Math.max(1, Math.round(f.size / 1024)) + ' KB</div></span><div class="ab">' + nut('a', 'Trước') + nut('b', 'Sau') + '</div></div>'; }).join('') +
+    return '<div class="f"><span>' + E(cat(f.name)) + '<div class="sub">' + Math.max(1, Math.round(f.size / 1024)) + ' KB' + (X.tenLog(f.name) ? ', ' + E(X.tenLog(f.name)) : '') + '</div></span><div class="ab">' + nut('a', 'Trước') + nut('b', 'Sau') + '</div></div>'; }).join('') +
     '<div class="btns"><button class="b p" id="sgo"' + (busy || !chon() ? ' disabled' : '') + '>' + (busy ? 'Đang so sánh' : 'So sánh') + '</button></div><p class="sub" id="sst"></p></div>';
   if (r && !busy) h += ketqua();
   o.innerHTML = h;

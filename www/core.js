@@ -261,7 +261,7 @@ function idText(m) {
 }
 var CSV_COLS = ['Thời gian', 'Vĩ độ', 'Kinh độ', 'Sai số GPS (m)', 'Tốc độ (km/h)', 'Mạng', 'PLMN', 'Băng tần', 'ARFCN', 'PCI/PSC', 'eNB-CI/CI', 'TAC/LAC',
   'RSRP/RSCP (dBm)', 'RSRQ/EcNo (dB)', 'SINR (dB)', 'TA', 'Tên cell', 'Mã CSHT', 'Tên CSHT', 'Cách tra', 'Khoảng cách (m)', 'Lệch hướng anten (°)', 'Sai lệch cellfile', 'Số đo cũ (giây)',
-  '5G PCI', '5G ARFCN', '5G SS-RSRP', '5G SINR', '5G tên cell', '5G khoảng cách (m)'];
+  '5G PCI', '5G ARFCN', '5G SS-RSRP', '5G SINR', '5G tên cell', '5G khoảng cách (m)', 'Người đo'];
 function csvQ(v) {
   if (v == null) return '';
   v = String(v);
@@ -269,21 +269,21 @@ function csvQ(v) {
   return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
 }
 function r1(v) { return v == null ? null : Math.round(v * 10) / 10; }
-function toCsv(list) {
+function toCsv(list, nguoi) {
   var rows = [CSV_COLS.map(csvQ).join(',')];
   list.forEach(function (a) {
     var p = a.pos || {}, c = a.main || {}, m = a.m || {}, k = m.cell || {}, n = a.nr || {}, nk = a.nrm && a.nrm.cell || {};
     rows.push([stamp(a.t), p.lat, p.lon, r1(p.acc), p.spd == null ? null : r1(p.spd * 3.6), c.tech ? c.tech + (a.nr ? '+5G' : '') : 'Mất sóng', c.mcc != null ? c.mcc + '' + c.mnc : null,
       c.band, c.arfcn, c.pci, idText(c), c.tac, c.lvl, c.rsrq, c.snr, c.ta, m.siteOnly ? '' : k.name, k.csht, k.site, m.how || m.reason,
       a.g ? Math.round(a.g.d) : null, a.g && !m.siteOnly && a.g.off != null ? Math.round(a.g.off) : null, (m.diffs || []).join('; '), a.age,
-      n.pci, n.arfcn, n.lvl, n.snr, nk.name, a.nrg ? Math.round(a.nrg.d) : null].map(csvQ).join(','));
+      n.pci, n.arfcn, n.lvl, n.snr, nk.name, a.nrg ? Math.round(a.nrg.d) : null, nguoi].map(csvQ).join(','));
   });
   return '\uFEFF' + rows.join('\r\n') + '\r\n';
 }
 function x(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function kmlCol(hex, a) { return (a || 'ff') + hex.slice(5, 7) + hex.slice(3, 5) + hex.slice(1, 3); }
-function toKml(list, name) {
-  var o = ['<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>' + x(name) + '</name>'];
+function toKml(list, name, nguoi) {
+  var o = ['<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>' + x(name) + '</name>' + (nguoi ? '<description>' + x('Người đo: ' + nguoi) + '</description>' : '')];
   CLASSES.concat([{ color: '#7b8794' }]).forEach(function (c, i) {
     o.push('<Style id="p' + i + '"><IconStyle><color>' + kmlCol(c.color) + '</color><scale>0.5</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/shaded_dot.png</href></Icon></IconStyle><LabelStyle><scale>0</scale></LabelStyle></Style>' +
       '<Style id="l' + i + '"><LineStyle><color>' + kmlCol(c.color, '99') + '</color><width>1.5</width></LineStyle></Style>');
@@ -296,7 +296,7 @@ function toKml(list, name) {
     var xy = a.pos.lon + ',' + a.pos.lat + ',0';
     pts.push('<Placemark><name>' + x(c.lvl == null ? 'Mất sóng' : c.lvl + ' dBm') + '</name><styleUrl>#p' + i + '</styleUrl><description>' +
       x([stamp(a.t), (c.tech || '') + ' ' + (c.band || ''), k && !a.m.siteOnly ? k.name : (a.m && a.m.reason) || '', 'PCI/PSC ' + (c.pci == null ? '-' : c.pci), 'RSRQ ' + (c.rsrq == null ? '-' : c.rsrq), 'SINR ' + (c.snr == null ? '-' : c.snr),
-        a.g ? 'Cách trạm ' + Math.round(a.g.d) + ' m' : ''].filter(Boolean).join('\n')) + '</description><Point><coordinates>' + xy + '</coordinates></Point></Placemark>');
+        a.g ? 'Cách trạm ' + Math.round(a.g.d) + ' m' : '', nguoi ? 'Người đo: ' + nguoi : ''].filter(Boolean).join('\n')) + '</description><Point><coordinates>' + xy + '</coordinates></Point></Placemark>');
     if (k) {
       lines.push('<Placemark><name>' + x(k.name) + '</name><styleUrl>#l' + i + '</styleUrl><LineString><tessellate>1</tessellate><coordinates>' + xy + ' ' + k.lon + ',' + k.lat + ',0</coordinates></LineString></Placemark>');
       sites[k.lat + ',' + k.lon] = k;

@@ -111,8 +111,9 @@ async function chay(t) {
   } catch (e) { X.toast(e.message || 'Không phân tích được'); }
   busy = ''; render();
 }
+function nd(t) { return X.tenLogs(t.logs.concat(t.sau)); }
 function baoCao(t) {
-  var k = t.kq, s = [ten(t) + ', ' + A.LOAI[t.loai], 'Vị trí: ' + t.lat.toFixed(5) + ', ' + t.lon.toFixed(5) + (t.noi ? ' (' + t.noi + ')' : ''), 'Đo lúc ' + gio(t.t) + (k.do ? '. ' + k.do : ''), 'Ngoài trời: RSRP ' + dbm(k.n.lvl) + (k.n.snr == null ? '' : ', SINR ' + k.n.snr + ' dB') + (k.i ? '. Trong nhà: ' + dbm(k.i.lvl) : ''), 'Nguyên nhân: ' + k.nn[0].t + '. ' + k.nn[0].g + (k.chac ? '' : ' (chưa chắc chắn, cần đo thêm)')];
+  var k = t.kq, s = [ten(t) + ', ' + A.LOAI[t.loai], 'Vị trí: ' + t.lat.toFixed(5) + ', ' + t.lon.toFixed(5) + (t.noi ? ' (' + t.noi + ')' : ''), 'Đo lúc ' + gio(t.t) + (k.do ? '. ' + k.do : '') + (nd(t) ? '. Người đo: ' + nd(t) : ''), 'Ngoài trời: RSRP ' + dbm(k.n.lvl) + (k.n.snr == null ? '' : ', SINR ' + k.n.snr + ' dB') + (k.i ? '. Trong nhà: ' + dbm(k.i.lvl) : ''), 'Nguyên nhân: ' + k.nn[0].t + '. ' + k.nn[0].g + (k.chac ? '' : ' (chưa chắc chắn, cần đo thêm)')];
   Object.keys(A.NHOM).forEach(function (g) { var l = k.viec.filter(function (v) { return v.nhom === g; }).slice(0, 5); if (l.length) s.push('\n' + A.NHOM[g] + ':\n' + l.map(function (v, i) { return (i + 1) + '. ' + v.t; }).join('\n')); }); return s.join('\n');
 }
 /* Phiếu gửi admin tỉnh: số đo trước, số đo của lần đo lại gần nhất, nguyên nhân và phương án app đề xuất. */
@@ -128,13 +129,13 @@ async function trang(t) {
   l = l.filter(function (a) { return a.pos && C.dist(a.pos, t) <= 3000 && !t.nha.some(function (z) { return a.t >= z[0] && a.t <= z[1]; }); });
   var tr = {}, hop = [['Ngoài trời', dbm(k.n.lvl)], ['Trong nhà', k.i ? dbm(k.i.lvl) : 'chưa đo'], ['SINR ngoài trời', k.n.snr == null ? 'không có' : String(k.n.snr).replace('.', ',') + ' dB'], ['Mất sóng', Math.round(k.n.mat * 100) + '%']];
   l.forEach(function (a) { var c = a.m && a.m.cell; if (c) { var q = X.shortName(c); (tr[q] = tr[q] || { c: c, n: 0 }).n++; } });
-  X.baoCao({ file: 'phan_anh_' + X.stamp(), loai: 'Báo cáo phản ánh khách hàng', ten: ten(t) + ', ' + A.LOAI[t.loai].toLowerCase(), dong: [(t.noi ? t.noi + ' ' : '') + '(' + t.lat.toFixed(5) + ', ' + t.lon.toFixed(5) + ')', 'Đo lúc ' + gio(t.t) + (k.do ? '. ' + k.do : '') + (t.xong ? '. Đã xử lý' : '')],
+  X.baoCao({ file: 'phan_anh_' + X.stamp(), loai: 'Báo cáo phản ánh khách hàng', ten: ten(t) + ', ' + A.LOAI[t.loai].toLowerCase(), dong: [(t.noi ? t.noi + ' ' : '') + '(' + t.lat.toFixed(5) + ', ' + t.lon.toFixed(5) + ')', 'Đo lúc ' + gio(t.t) + (k.do ? '. ' + k.do : '') + (t.xong ? '. Đã xử lý' : '')].concat(nd(t) ? 'Người đo: ' + nd(t) : []),
     diem: l, nha: t, tram: Object.keys(tr).map(function (q) { return tr[q]; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 1).map(function (q) { return q.c; }), hop: hop,
     ket: k.nn[0].t, giai: k.nn[0].g + (k.chac ? '' : ' Số đo còn ít nên kết luận này chưa chắc chắn.'),
     muc: Object.keys(A.NHOM).map(function (g) { return { t: A.NHOM[g], mau: MAU[g], viec: k.viec.filter(function (v) { return v.nhom === g; }).slice(0, 3).map(function (v) { return { t: v.t, d: v.d }; }) }; }) });
 }
 function csv() {
-  return X.csv([['Thời gian', 'Mã', 'Loại', 'Vĩ độ', 'Kinh độ', 'Nơi', 'Trạng thái', 'RSRP ngoài trời', 'SINR ngoài trời', 'RSRP trong nhà', 'Cell chính', 'Nguyên nhân', 'Nhận định', 'Việc tại chỗ', 'Việc trên hệ thống', 'Việc đầu tư']].concat(ds.map(function (t) { var k = t.kq; function v(g) { return k ? k.viec.filter(function (x) { return x.nhom === g; }).slice(0, 5).map(function (x) { return x.t; }).join('; ') : ''; } return [C.stamp(t.t).slice(0, 16), t.ma, A.LOAI[t.loai], t.lat.toFixed(6), t.lon.toFixed(6), t.noi, tt(t)[0], k ? k.n.lvl : '', k ? k.n.snr : '', k && k.i ? k.i.lvl : '', k ? k.cell : '', k ? k.nn[0].t : '', k ? k.nn[0].g : '', v('cho'), v('he'), v('tu')]; })));
+  return X.csv([['Thời gian', 'Mã', 'Loại', 'Vĩ độ', 'Kinh độ', 'Nơi', 'Trạng thái', 'RSRP ngoài trời', 'SINR ngoài trời', 'RSRP trong nhà', 'Cell chính', 'Nguyên nhân', 'Nhận định', 'Việc tại chỗ', 'Việc trên hệ thống', 'Việc đầu tư', 'Người đo']].concat(ds.map(function (t) { var k = t.kq; function v(g) { return k ? k.viec.filter(function (x) { return x.nhom === g; }).slice(0, 5).map(function (x) { return x.t; }).join('; ') : ''; } return [C.stamp(t.t).slice(0, 16), t.ma, A.LOAI[t.loai], t.lat.toFixed(6), t.lon.toFixed(6), t.noi, tt(t)[0], k ? k.n.lvl : '', k ? k.n.snr : '', k && k.i ? k.i.lvl : '', k ? k.cell : '', k ? k.nn[0].t : '', k ? k.nn[0].g : '', v('cho'), v('he'), v('tu'), nd(t)]; })));
 }
 return { dangDo: function () { return !!dang; }, chua: function () { return ds.filter(function (t) { return !t.xong; }).length; },
   vao: function () { mo = null; moi = null; render(); if (!ds.length && $('an')) $('an').onclick(); },
