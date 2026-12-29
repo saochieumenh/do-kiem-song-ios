@@ -3,6 +3,7 @@
 (function (root) {
 'use strict';
 var C = root.Core, O = root.Opt, WEAK = O.WEAK, HOLE = O.HOLE, GOAL = O.GOAL, LOW = { L700: 1, L900: 1 };
+var REMOTE = 18, MACRO = 36, DU = 0.8, XA = 10000;      // hai loại cột VNPT đang xây; cột 18 m phủ được từ 80% số dân so với cột 36 m thì chọn 18 m; remote sector cần trạm gốc trong 10 km để kéo quang
 var MD = 900, MUC = 65;      // bán kính vẽ cánh sóng (m) và độ rộng búp sóng của sector đề xuất
 function med(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[a.length >> 1] : null; }
 
@@ -87,11 +88,14 @@ P.place = async function (i0, R) {
   function gan(p) { var g = 0; tgt.forEach(function (q) { if (C.dist(p, q) <= 1000) g += q.w; }); return g; }
   cs.forEach(function (p) {
     if (!T.has(p) || self.near(p, 500).length || (!p.co && self.cot.some(function (c) { return Math.abs(c.lat - p.lat) < 0.005 && C.dist(c, p) <= 500; }))) return;
-    var g = gain(p, 42, 'L900').g, sc = g * (0.15 + 0.85 * Math.min(1, p.near / 350)) * (0.75 + 0.25 * Math.min(1, gan(p) / 300)) * (p.co ? 1.2 : self.duong(p)); if (!best || sc > best.sc) best = { sc: sc, g: g, p: p };      // ưu tiên chỗ đông dân, sát đường chính và nằm ngay trong khu thiếu sóng
+    var g = p.co ? gain(p, p.co.h > 3 ? p.co.h : 30, 'L900').g : Math.max(gain(p, REMOTE, 'L900').g, DU * gain(p, MACRO, 'L900').g), sc = g * (0.15 + 0.85 * Math.min(1, p.near / 350)) * (0.75 + 0.25 * Math.min(1, gan(p) / 300)) * (p.co ? 1.2 : self.duong(p)); if (!best || sc > best.sc) best = { sc: sc, g: g, p: p };      // ưu tiên chỗ đông dân, sát đường chính và nằm ngay trong khu thiếu sóng
   });
   function drop() { core.forEach(function (q) { if (C.dist(q, c0) < 900) { self.sum.le += T.pop[q.i] * T.pop[q.i] / 16; W[q.i] = 0; } }); if (core.length) W[i0] = 0; return null; }
   if (!best || best.g < 100) return drop();
-  var h = 42, r = gain(best.p, 42, 'L900'), u = gain(best.p, 30, 'L900'); if (best.p.co) { h = best.p.co.h > 3 ? best.p.co.h : 30; r = gain(best.p, h, 'L900'); if (r.g < 100) return drop(); } else if (u.g >= r.g * 0.95) { h = 30; r = u; } else { u = gain(best.p, 50, 'L900'); if (u.g > r.g * 1.12) { h = 50; r = u; } }
+  var h = MACRO, r, u, thap = null, goc = this.near(best.p, XA)[0];
+  if (best.p.co) { h = best.p.co.h > 3 ? best.p.co.h : 30; r = gain(best.p, h, 'L900'); }
+  else { r = gain(best.p, MACRO, 'L900'); u = gain(best.p, REMOTE, 'L900'); thap = r.g ? Math.min(1, u.g / r.g) : 1; if (goc && thap >= DU) { h = REMOTE; r = u; } }
+  if (r.g < 100) return drop();
   var huong = this.huong(best.p, h, r.s); r = { g: huong.g, s: huong.s }; if (r.g < 100) return drop();
   // Trạm sẵn có gần đó chưa có băng thấp: lắp thêm L900 đã đủ chưa
   var alt = null; this.near(c0, 6000).slice(0, 6).forEach(function (x) {
@@ -101,7 +105,7 @@ P.place = async function (i0, R) {
   });
   var pp = 0, ph = 0, my = {}, cell = [], lost = 0; r.s.forEach(function (q) { var v = T.pop[q.i] * T.pop[q.i] / 16; pp += v; if (self.lv[q.i] < HOLE) ph += v; my[self.own[q.i]] = (my[self.own[q.i]] || 0) + v; cell.push(q.i); if (self.meas[q.i]) lost++; W[q.i] = 0; });
   var w = r.g, sx = 0, sy = 0, pk = r.s[0]; r.s.forEach(function (q) { sx += q.lat * q.w; sy += q.lon * q.w; }); var cen = { lat: sx / w, lon: sy / w }, os = this.own[this.idx(best.p)]; r.s.forEach(function (q) { if (C.dist(q, cen) < C.dist(pk, cen)) pk = q; });
-  var xa = Object.keys(my).sort(function (a, b) { return my[b] - my[a]; }), nb = this.near(best.p, 60000)[0], site = { sec: huong.sec, co: best.p.co || null, lat: best.p.lat, lon: best.p.lon, h: h, z: Math.round(T.at(best.p.lat, best.p.lon)), near: best.p.near, road: best.p.road }, kh = null, blk = null;
+  var xa = Object.keys(my).sort(function (a, b) { return my[b] - my[a]; }), nb = this.near(best.p, 60000)[0], site = { sec: huong.sec, trong: huong.trong, thap: thap, loai: best.p.co ? '' : h === REMOTE ? 'Remote sector 18 m' : 'Macro 36 m', co: best.p.co || null, lat: best.p.lat, lon: best.p.lon, h: h, z: Math.round(T.at(best.p.lat, best.p.lon)), near: best.p.near, road: best.p.road }, kh = null, blk = null;
   (this.o.planned || []).forEach(function (q) { var d = C.dist(q, site); if (d <= 3000 && (!kh || d < kh.d)) kh = { n: q.n, xa: q.xa, d: d }; });
   var nx = this.near(site, 60000)[0]; if (nx) site.link = { c: nx.s.cells[0], d: nx.d };
   if (nb) { var c = nb.s.cells.slice().sort(function (a, b) { function g(q) { return q.az == null ? 90 : C.angDiff(C.bearing(nb.s, pk), q.az); } return g(a) - g(b); })[0], hh = c.h > 3 ? c.h : 30, l = O.link(T, c, hh, c.band, pk); nb = { c: c, d: C.dist(c, best.p) }; if (l.ob.i >= 0 && l.ob.loss >= 3) { var pr = T.profile(c, pk)[l.ob.i]; blk = { d: pr.d, z: Math.round(pr.z) }; } }
@@ -109,18 +113,25 @@ P.place = async function (i0, R) {
     alt: alt && alt.g >= w * 0.6 ? { c: alt.c, d: alt.d, share: alt.g / w } : null };
 };
 P.duong = function (p) { var c = p.road && p.road.cls; return !c ? 1 : /^(trunk|primary|secondary|tertiary)$/.test(c) ? 1.3 : c === 'unclassified' ? 1.1 : 1; };
-/* Hướng sector cho trạm đề xuất: thử mọi cặp và bộ ba hướng cách nhau 10 độ, chọn bộ phủ được nhiều dân nhất. Dân đang thiếu sóng tính đủ, dân đã có sóng trong 2 km tính một phần tư.
-   Hai sector phủ được gần bằng ba sector thì chỉ cần hai. */
+/* Hướng sector cho trạm đề xuất: thử mọi cặp và bộ ba hướng cách nhau 10 độ, chọn bộ có nhiều dân nằm trong búp chính nhất.
+   Dân gần trạm luôn bắt được sóng búp phụ nên không dùng mức thu để so các hướng, nếu không hướng sẽ chạy theo vài nhà ở xa và bỏ trống khu đông dân sát trạm.
+   Dân đang thiếu sóng tính đủ, dân đã có sóng tính một phần tư. Sector thứ ba chỉ thêm khi đón thêm được từ 15% số dân, hoặc từ 10% nếu hai sector còn bỏ sót nhiều. */
 P.huong = function (p, h, s) {
-  var self = this, T = this.T, l = s.map(function (q) { return { q: q, w: q.w, bad: 1 }; }), c0 = this.idx(p), d = Math.ceil(2000 / 111320 / this.s), co = {}; s.forEach(function (q) { co[q.i] = 1; });
-  for (var y = -d; y <= d; y++) for (var x = -d; x <= d; x++) { var i = c0 + y * this.nc + x; if (i < 0 || i >= T.pop.length || !T.pop[i] || co[i]) continue; var q = this.pos(i); if (C.dist(p, q) > 2000 || C.dist(p, q) < 60) continue; l.push({ q: q, w: T.pop[i] * T.pop[i] / 64 }); }
-  l.forEach(function (t) { var k = O.link(T, p, h, 'L900', t.q); t.b = k.brg; t.v = []; for (var a = 0; a < 36; a++) t.v.push(k.rx + O.pattern(k, 'L900', a * 10, 3) + self.g); t.e = t.v.map(function (v) { return t.w * ((v >= GOAL ? 1 : 0) + 0.4 * Math.max(0, Math.min(1, (v + 115) / 40))); }); });
-  function diem(A) { var g = 0; for (var i = 0; i < l.length; i++) { var e = l[i].e, m = 0; for (var j = 0; j < A.length; j++) if (e[A[j]] > m) m = e[A[j]]; g += m; } return g; }
+  var self = this, T = this.T, l = s.map(function (q) { return { q: q, w: q.w, bad: 1 }; }), c0 = this.idx(p), d = Math.ceil(2000 / 111320 / this.s * 1.05), co = {}, H = new Float64Array(72), V = new Float64Array(360), k, a, b, c, g, i; s.forEach(function (q) { co[q.i] = 1; });
+  for (var y = -d; y <= d; y++) for (var x = -d; x <= d; x++) { i = c0 + y * this.nc + x; if (i < 0 || i >= T.pop.length || !T.pop[i] || co[i]) continue; var q = this.pos(i); if (C.dist(p, q) <= 2000) l.push({ q: q, w: T.pop[i] * T.pop[i] / 64 }); }
+  l.forEach(function (t) {
+    t.k = O.link(T, p, h, 'L900', t.q); var xa = Math.max(0, Math.min(1, (t.k.rx - GOAL + 4) / 10)), v = T.pop[self.idx(t.q)]; v = v * v / 16;
+    for (var y = -1; y <= 1; y++) for (var x = -1; x <= 1; x++) { var q = { lat: t.q.lat + y * self.s / 3, lon: t.q.lon + x * self.s / 3 }, m = C.dist(p, q), z = C.bearing(p, q); if (m < 80) continue; H[Math.floor(z / 5) % 72] += t.w / 9 * xa * (m <= 1200 ? 1 : 0.5); if (m <= 1200) V[Math.floor(z) % 360] += v / 9; }
+  });
+  function trong(o) { return o <= 25 ? 1 : o >= 65 ? 0 : (65 - o) / 40; }
+  function diem(A) { var g = 0; for (var i = 0; i < 72; i++) { if (!H[i]) continue; var m = 0; for (var j = 0; j < A.length; j++) m = Math.max(m, trong(C.angDiff(i * 5 + 2.5, A[j] * 10))); g += m * H[i]; } return g; }
   function cach(a, b) { var d = Math.abs(a - b); return Math.min(d, 36 - d); }
-  var b2 = null, b3 = null, a, b, c, g; for (a = 0; a < 36; a++) for (b = a + 7; b < 36; b++) { if (cach(a, b) < 7) continue; g = diem([a, b]) * (1 + cach(a, b) * 1e-4); if (!b2 || g > b2.g) b2 = { g: g, a: [a, b] }; for (c = b + 7; c < 36; c++) { if (cach(a, c) < 7) continue; g = diem([a, b, c]) * (1 + Math.min(cach(a, b), cach(b, c), cach(a, c)) * 1e-4); if (!b3 || g > b3.g) b3 = { g: g, a: [a, b, c] }; } }
-  var A = (b2.g >= b3.g * 0.95 ? b2 : b3).a, sec = A.map(function (a) { return { az: a * 10, pop: 0, bw: MUC, r: MD }; }), ph = [], w = 0;
-  l.forEach(function (t) { var k = 0; A.forEach(function (a, j) { if (t.v[a] > t.v[A[k]]) k = j; }); var v = t.v[A[k]]; if (v < GOAL) return; sec[k].pop += T.pop[self.idx(t.q)] * T.pop[self.idx(t.q)] / 16; if (t.bad) { ph.push(t.q); w += t.q.w; } });
-  sec.forEach(function (x) { x.pop = Math.round(x.pop); }); return { sec: sec, s: ph, g: w };
+  var b2 = null, b3 = null; for (a = 0; a < 36; a++) for (b = a + 7; b < 36; b++) { if (cach(a, b) < 7) continue; g = diem([a, b]) * (1 + cach(a, b) * 1e-4); if (!b2 || g > b2.g) b2 = { g: g, a: [a, b] }; for (c = b + 7; c < 36; c++) { if (cach(a, c) < 7) continue; g = diem([a, b, c]) * (1 + Math.min(cach(a, b), cach(b, c), cach(a, c)) * 1e-4); if (!b3 || g > b3.g) b3 = { g: g, a: [a, b, c] }; } }
+  var tong = 0, vao = 0, A; for (i = 0; i < 72; i++) tong += H[i]; A = (b3.g - b2.g < tong * (b2.g < tong * 0.7 ? 0.1 : 0.15) ? b2 : b3).a; tong = 0;
+  for (i = 0; i < 360; i++) { tong += V[i]; if (A.some(function (a) { return C.angDiff(i + 0.5, a * 10) <= MUC / 2; })) vao += V[i]; }
+  var sec = A.map(function (a) { return { az: a * 10, pop: 0, bw: MUC, r: MD }; }), ph = [], w = 0;
+  l.forEach(function (t) { var k = 0, e = A.map(function (a) { return t.k.rx + O.pattern(t.k, 'L900', a * 10, 3) + self.g; }); e.forEach(function (v, j) { if (v > e[k]) k = j; }); if (e[k] < GOAL) return; sec[k].pop += T.pop[self.idx(t.q)] * T.pop[self.idx(t.q)] / 16; if (t.bad) { ph.push(t.q); w += t.q.w; } });
+  sec.forEach(function (x) { x.pop = Math.round(x.pop); }); return { sec: sec, s: ph, g: w, trong: tong ? vao / tong : 1 };
 };
 root.Den = Den; if (typeof module !== 'undefined') module.exports = Den;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -228,9 +228,9 @@ P.newSite = function (z, bs, c0) {
   cs.forEach(function (p) {
     if (!p.same) { if (self.near(p, 500)[0] || self.cot.some(function (c) { return Math.abs(c.lat - p.lat) < 0.005 && C.dist(c, p) <= 500; })) return; if (T && !T.has(p)) return; }
     var pop = T ? T.people(p, 500) : 0;
-    [30, 42, 50].forEach(function (h) { ['L1800', 'L900'].forEach(function (band) {
+    [18, 36].forEach(function (h) { ['L1800', 'L900'].forEach(function (band) {
       var v = bs.map(function (b) { var l = link(T, p, h, band, b); return l.rx + pattern(l, band, null, 3) + self.g; }), g = share(v);
-      var sc = g + Math.min(pop, 600) / 600 * 0.25 + (p.plan ? 0.15 : 0) + (p.same ? 0.25 : 0) - (h - 30) * 0.003 - (band === 'L900' ? 0.03 : 0) + (tienDuong(p) - 1);
+      var sc = g + Math.min(pop, 600) / 600 * 0.25 + (p.plan ? 0.15 : 0) + (p.same ? 0.25 : 0) - (h > 18 ? 0.12 : 0) - (band === 'L900' ? 0.03 : 0) + (tienDuong(p) - 1);
       if (!best || sc > best.sc) best = { sc: sc, lat: p.lat, lon: p.lon, plan: p.plan || null, same: p.same || null, h: h, band: band, share: g, med: med(v), pop: pop, dan: dan, road: p.same ? p.same.road : p.road };
     }); });
   });
