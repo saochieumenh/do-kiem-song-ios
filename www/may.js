@@ -3,7 +3,7 @@ window.May = function (X) {
 'use strict';
 var A = window.Audit, GOC = window.MAY_CHU || 'https://do-kiem-song.vnptnet.workers.dev/api/', KEY = 'taikhoan', KD = 'dongbo', KG = 'guido';
 function doc(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
-function ghi(k, v) { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); }
+function ghi(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
 /* Quản lý hệ thống chọn một tỉnh rồi làm việc như admin tỉnh đó: mọi lệnh gửi kèm tên tỉnh. */
 function laChu() { return !!tk && tk.nguoi.vai === 'chu'; }
 var tk = doc(KEY), moi = tk && tk.moi || 0, dang = null, gui = null, dangGui = null, dem = 0, nghe = function () { };

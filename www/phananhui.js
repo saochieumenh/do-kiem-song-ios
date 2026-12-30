@@ -6,7 +6,8 @@ var ban = false, svg = L.svg({ padding: 0.3, pane: 'tuyen' }), lopT = L.layerGro
 map.createPane('tuyen').style.zIndex = 415; map.getPane('tuyen').style.pointerEvents = 'none';      // nằm dưới các điểm đo
 /* Gửi tuyến cho cửa sổ nổi của iPhone. App cài bản cũ thì bỏ qua. */
 function noi() { if (X.N.tuyen) X.N.tuyen(JSON.stringify(dang && dang.r ? { p: dang.r.p, nha: [dang.t.lat, dang.t.lon] } : null)); }
-function doc() { try { return JSON.parse(localStorage.getItem('phananh')) || []; } catch (e) { return []; } }
+/* Bản ghi thiếu phần nào thì bù phần đó, để một bản ghi hỏng không làm cả mục không mở được. */
+function doc() { try { return JSON.parse(localStorage.getItem('phananh')).filter(function (t) { return t && t.id && isFinite(t.lat) && t.lat != null && t.lon != null; }).map(function (t) { ['logs', 'sau', 'nha'].forEach(function (k) { if (!Array.isArray(t[k])) t[k] = []; }); return t; }); } catch (e) { return []; } }
 function luu() { try { localStorage.setItem('phananh', JSON.stringify(ds)); } catch (e) { X.toast('Bộ nhớ đầy, hãy xoá bớt phản ánh cũ'); } }
 function clear() { lop.clearLayers(); lopT.clearLayers(); }
 function ten(t) { return t.ma || 'Phản ánh ' + C.stamp(t.t).slice(5, 16); }
@@ -75,7 +76,7 @@ async function vach(t) {
 async function batDau(t, k, cach) {
   if (dang || ban) return; if (X.S.rec) { X.toast('Hãy dừng log đang ghi trước'); render(); return; } if (X.S.viewLog) X.dongLog(); t.cach = cach || 'tuyen';
   if (t.cach === 'tuyen' && (!t.tuyen || (k === 'logs' && t.tuyen.max !== DAI))) { ban = true; X.toast('Đang tìm đường quanh nhà khách'); try { t.tuyen = await vach(t); } catch (e) { t.tuyen = null; } ban = false; if (!t.tuyen) { t.cach = 'nha'; X.toast('Bản đồ không có đường xe chạy trong 500 m, chuyển sang đo tại nhà khách'); } }
-  var n = X.startRec(); if (!n) { render(); return; } dang = { t: t, k: k, log: n, r: t.cach !== 'tuyen' ? null : k === 'sau' && t.vet && t.vet.length > 4 ? { p: t.vet } : t.tuyen, o: {}, da: {}, i: 0, vao: null, n: 0, n1: 0 }; t[k].push(n); if (k === 'logs') t.xong = false; luu(); noi();
+  var n = X.startRec(); if (!n) { render(); return; } dang = { t: t, k: k, log: n, r: t.cach !== 'tuyen' ? null : k === 'sau' && t.vet && t.vet.length > 4 ? { p: t.vet } : t.tuyen, o: {}, da: {}, i: 0, vao: null, n: 0, n1: 0, co: {}, ls: [n] }; t[k].push(n); if (k === 'logs') t.xong = false; luu(); giu(); noi();
   X.page('map'); X.unfollow(); veNha(t); if (dang.r) { var a = X.S.last && X.S.last.pos; if (a) danh(a); veTuyen(t, dang.da); vua(t); } else map.setView([t.lat, t.lon], 17, { animate: false }); panel();
 }
 /* Đánh dấu các điểm của tuyến nằm trong 35 m quanh vị trí vừa đo. Trả về true khi có điểm mới. */
@@ -89,13 +90,23 @@ function panel() {
   else { a = du ? 'Đã đủ dữ liệu, có thể phân tích' : 'Chạy quanh nhà khách'; b = 'Đã đo ' + so + ' chỗ, ' + dang.n + ' điểm. ' + (q ? 'Đường tím là gợi ý, đi đường khác vẫn được.' : ''); if (q && pos && !du) { var g = { lat: q[0], lon: q[1] }; b += ' Chỗ gợi ý tiếp theo cách ' + km(C.dist(pos, g)) + ' về hướng ' + X.huong(C.bearing(pos, g)) + '.'; } }
   e.innerHTML = '<div class="pt"><div><b>' + a + '</b><div class="sub">' + E(b) + '</div></div>' + (q ? '<button id="pad">Dẫn đường</button>' : '') + '</div><div class="btns"><button class="b" id="pav">' + (v ? 'Ra ngoài' : 'Vào nhà khách') + '</button><button class="b p" id="pax">' + (dang.k === 'sau' ? 'Xong, so sánh' : 'Xong, phân tích') + '</button></div>';
   if (q) $('pad').onclick = function () { X.N.navigate(q[0], q[1]); };
-  $('pav').onclick = function () { var t = dang.t, z = Date.now(); if (dang.vao) { t.nha.push([dang.vao, z]); dang.vao = null; } else dang.vao = z; luu(); panel(); }; $('pax').onclick = xong;
+  $('pav').onclick = function () { var t = dang.t, z = Date.now(); if (dang.vao) { t.nha.push([dang.vao, z]); dang.vao = null; } else dang.vao = z; luu(); giu(); panel(); }; $('pax').onclick = xong;
 }
-function sample(a) { if (!dang || !X.S.rec) return; if (dang.vao) dang.n1++; else { dang.n++; if (a.pos && danh(a.pos)) veTuyen(dang.t, dang.da); } panel(); }
+/* Ghi nhớ lượt đo đang làm, để app bị đóng hoặc iPhone dọn giao diện lúc đang ở Field Test thì mở lại vẫn đo tiếp được. */
+function giu() { try { if (dang) localStorage.setItem('dangdo', JSON.stringify({ id: dang.t.id, k: dang.k, ls: dang.ls, vao: dang.vao, cach: dang.t.cach, r: dang.r && dang.r.p === dang.t.vet ? 'vet' : dang.r ? 'tuyen' : '' })); else localStorage.removeItem('dangdo'); } catch (e) { } }
+/* App báo đang ghi log n: nối vào lượt đo đang làm, kể cả khi bấm Dừng rồi đo tiếp sang file mới. */
+function theo(n) {
+  if (dang) { if (dang.ls.indexOf(n) < 0) { dang.ls.push(n); dang.t[dang.k].push(n); luu(); giu(); } return; }
+  var q; try { q = JSON.parse(localStorage.getItem('dangdo')); } catch (e) { } if (!q) return; var t = ds.filter(function (x) { return x.id === q.id; })[0]; if (!t || !Array.isArray(q.ls) || q.ls.indexOf(n) < 0) { localStorage.removeItem('dangdo'); return; }
+  t.cach = q.cach; dang = { t: t, k: q.k, log: n, r: q.r === 'vet' && t.vet ? { p: t.vet } : q.r ? t.tuyen : null, o: {}, da: {}, i: 0, vao: q.vao, n: 0, n1: 0, co: {}, ls: q.ls }; noi(); X.page('map'); X.unfollow(); veNha(t); if (dang.r) veTuyen(t, dang.da); vua(t); panel();
+}
+/* Mỗi điểm chỉ đếm một lần, dù vừa nhận trực tiếp vừa đọc lại từ log. */
+function dem(a) { if (dang.co[a.t]) return false; dang.co[a.t] = 1; if (dang.vao && a.t >= dang.vao) { dang.n1++; return false; } if (dang.t.nha.some(function (z) { return a.t >= z[0] && a.t <= z[1]; })) return false; dang.n++; return !!(a.pos && danh(a.pos)); }
+function sample(a, ghi) { if (!dang || !X.S.rec) return; if (ghi && dem(a)) veTuyen(dang.t, dang.da); panel(); }
 /* Bù những điểm ghi trong lúc app ở nền. */
-function bu(l) { if (!dang) return; var m = false; l.forEach(function (a) { if (!dang.vao) dang.n++; if (a.pos && danh(a.pos)) m = true; }); if (m) veTuyen(dang.t, dang.da); panel(); }
+function bu(l) { if (!dang) return; var m = false; l.forEach(function (a) { if (dem(a)) m = true; }); if (m) veTuyen(dang.t, dang.da); panel(); }
 function xong() {
-  var d = dang, t = d.t; if (d.vao) t.nha.push([d.vao, Date.now()]); dang = null; noi(); panel(); clear(); if (X.S.rec) X.stopRec(); luu(); mo = t; X.page('opt'); X.muc('pa'); render(); $('p-opt').scrollTop = 0;
+  var d = dang, t = d.t; if (d.vao) t.nha.push([d.vao, Date.now()]); dang = null; giu(); noi(); panel(); clear(); if (X.S.rec) X.stopRec(); luu(); mo = t; X.page('opt'); X.muc('pa'); render(); $('p-opt').scrollTop = 0;
   setTimeout(function () { if (d.k === 'sau') { var a = coLog(t.logs), b = coLog(t.sau.slice(-1)); if (a.length && b.length) X.soSanh(a, b); else X.toast('Không còn log cũ để so sánh'); } else chay(t); }, 700);
 }
 function st(s) { busy = s; var e = $('ast'); if (e) e.textContent = s; }
@@ -143,5 +154,5 @@ function csv() {
 return { dangDo: function () { return !!dang; }, chua: function () { return ds.filter(function (t) { return !t.xong; }).length; },
   vao: function () { mo = null; moi = null; render(); if (!ds.length && $('an')) $('an').onclick(); },
   lui: function () { if (!mo && !moi) return false; mo = moi = null; render(); return true; },
-  render: render, clear: clear, sample: sample, bu: bu };
+  render: render, clear: clear, sample: sample, bu: bu, theo: theo };
 };

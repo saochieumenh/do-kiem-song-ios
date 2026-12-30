@@ -19,7 +19,7 @@ var canh = new Core.Bao(), dangGhi = false;
    Lõi app chỉ vẽ những hình trong o.ve theo thứ tự: k 'd' là đường, 'c' là chấm; p là lat, lon nối tiếp; m màu, w độ rộng, v viền trắng, r bán kính. */
 var TU = null, VET = [], soGhi = 0;
 /* json: { p: [[lat, lon], ...], nha: [lat, lon] } hoặc null khi không đo theo tuyến. */
-function setTuyen(json) { var t = null; try { t = JSON.parse(json); } catch (e) { } TU = t && t.p && t.p.length > 1 ? { p: t.p, nha: t.nha, da: t.p.map(function () { return 0; }), i: 0 } : null; }
+function setTuyen(json) { var t = null; try { t = JSON.parse(json); } catch (e) { } if (TU && t && JSON.stringify(TU.p) === JSON.stringify(t.p)) return; TU = t && t.p && t.p.length > 1 ? { p: t.p, nha: t.nha, da: t.p.map(function () { return 0; }), i: 0 } : null; }
 function chayQua(q) { if (TU) TU.p.forEach(function (x, i) { if (!TU.da[i] && Core.dist(q, { lat: x[0], lon: x[1] }) <= 35) { TU.da[i] = 1; TU.i = i; } }); }
 function themVet(s, a, m) {
   if (s.recN == null) { VET = []; soGhi = 0; return; }
@@ -56,8 +56,8 @@ function brief(json) {
   themVet(s, a, m); veThem(o);
   if (!m) return JSON.stringify(o);
   if (m.lvl != null) o.dbm = m.lvl;
-  o.title = k && !a.m.siteOnly ? k.name : 'Cell ' + (Core.idText(m) || 'PCI ' + m.pci);
-  o.sub = [m.band || m.tech, m.pci != null ? 'PCI ' + m.pci : '', a.g ? km(a.g.d) : ''].filter(Boolean).join(' · ');
+  o.title = k && !a.m.siteOnly ? k.name : 'Cell ' + (Core.idText(m) || (m.pci == null ? 'chưa rõ' : 'PCI ' + m.pci));
+  o.sub = [m.band || m.tech, m.pci != null ? (m.r === 'WCDMA' ? 'PSC ' : 'PCI ') + m.pci : '', a.g ? km(a.g.d) : ''].filter(Boolean).join(' · ');
   if (k) { o.slat = k.lat; o.slon = k.lon; if (k.az != null && !a.m.siteOnly) o.az = k.az; }
   var age = s.ft ? Math.round((s.t - s.ft) / 1000) : 0;
   o.note = s.tam ? 'Tạm dừng ghi, bấm nút chạy để ghi tiếp' : s.live && s.recN == null ? 'Chưa ghi, bấm nút chạy để ghi' : age > 15 ? 'Số đọc cách đây ' + age + ' giây' : a.m.reason || (a.m.diffs.length ? 'Khác cellfile: ' + a.m.diffs.join('; ') : a.g && a.g.off != null && !a.m.siteOnly ? (a.g.inBeam ? 'Trong búp sóng' : 'Ngoài búp sóng') + ', lệch ' + Math.round(a.g.off) + '°' : '');

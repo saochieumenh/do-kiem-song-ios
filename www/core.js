@@ -42,7 +42,7 @@ function noiseOf(m) {
 function interference(a) {
   var m = a && a.main; if (!m) return null; var q = noiseOf(m), l = (a.neigh || []).filter(function (x) { return x.c.r === m.r && x.c.lvl != null && m.lvl != null && (x.c.arfcn == null || m.arfcn == null || x.c.arfcn === m.arfcn) && !(x.c.pci === m.pci && x.c.arfcn === m.arfcn && m.pci == null); });
   var co = l.filter(function (x) { return x.c.lvl >= m.lvl - 6; }), m3 = m.r === 'WCDMA' ? [] : l.filter(function (x) { return x.c.lvl >= m.lvl - 10 && x.c.pci != null && m.pci != null && x.c.pci !== m.pci && x.c.pci % 3 === m.pci % 3; }), t;
-  function ten(x) { return x.m && x.m.cell ? x.m.cell.name : 'PCI ' + x.c.pci; }
+  function ten(x) { return x.m && x.m.cell ? x.m.cell.name : x.c.pci == null ? 'cell chưa rõ' : 'PCI ' + x.c.pci; }
   if (q.idx < 0) t = 'Máy chưa báo SINR hoặc RSRQ.';
   else if (q.idx < 2) t = 'Tín hiệu sạch, không có dấu hiệu nhiễu.';
   else if (m.lvl != null && m.lvl < -110) t = 'Chất lượng kém vì sóng yếu, chưa kết luận là nhiễu.';
@@ -169,7 +169,7 @@ Index.prototype.match = function (m, pos, anchor, homeOnly) {
     var cid = m.ci % 65536;
     list = self.id['3G|' + m.tac + '|' + cid];
     if (list) { out.cell = pickId(list); out.how = 'LAC-CI'; }
-    else { out.reason = 'Không có LAC ' + m.tac + ', CI ' + cid + ' trong cellfile'; return out; }
+    else { out.reason = 'Không có ' + (m.tac == null ? '' : 'LAC ' + m.tac + ', ') + 'CI ' + cid + ' trong cellfile'; return out; }
   } else if (tech === '5G' && m.ci != null) {
     for (var len = 22; len <= 32 && !out.cell; len++) {
       list = self.node['5G|' + Math.floor(m.ci / Math.pow(2, 36 - len))];
@@ -210,15 +210,18 @@ function geometry(pos, c) {
 
 /* ---------- Phân tích một mẫu đo thô từ máy ---------- */
 /* lite: bỏ qua cell lân cận, dùng khi đọc lại log dài vì phần xuất và tổng hợp không cần tới. */
+/* Máy trả về số vô lý (thường là 2147483647 khi không đo được) hoặc bỏ trống thì coi như không có số. */
+var HOPLE = { rsrp: [-160, -20], ssRsrp: [-160, -20], dbm: [-160, -20], rssi: [-160, 0], rsrq: [-45, 25], snr: [-300, 500], pci: [0, 1007], psc: [0, 511], arfcn: [0, 3279165], ci: [0, 68719476735], tac: [0, 16777215], ta: [0, 65535] };
+function sach(o) { for (var k in HOPLE) { var v = o[k], g = HOPLE[k]; o[k] = typeof v === 'number' && v >= g[0] && v <= g[1] ? v : null; } return o; }
 function analyze(s, index, lite) {
-  var pos = s.loc || null, op = s.net && s.net.op || null, home = !op || op === HOME_PLMN;
-  var cells = (s.cells || []).map(function (c) {
-    var o = {}; for (var k in c) o[k] = c[k];
+  var pos = s.loc && isFinite(s.loc.lat) && isFinite(s.loc.lon) && (s.loc.lat || s.loc.lon) && Math.abs(s.loc.lat) <= 90 && Math.abs(s.loc.lon) <= 180 && s.loc.lat != null && s.loc.lon != null ? s.loc : null, op = s.net && s.net.op || null, home = !op || op === HOME_PLMN;
+  var cells = (s.cells || []).filter(function (c) { return c && TECH[c.r]; }).map(function (c) {
+    var o = {}; for (var k in c) o[k] = c[k]; sach(o);
     if (o.snr != null && Math.abs(o.snr) > 40) o.snr = o.snr / 10;   // vài máy trả về đơn vị 0,1 dB
     o.lvl = o.rsrp; o.tech = TECH[o.r]; o.band = bandOf(o.tech, o.arfcn);
     return o;
   });
-  var opOk = function (c) { return !op || c.mcc == null || (c.mcc + '' + c.mnc) === op; };
+  var opOk = function (c) { return !op || c.mcc == null || c.mnc == null || (c.mcc + '' + c.mnc) === op; };
   var reg = cells.filter(function (c) { return c.reg && opOk(c); });
   var pick = function (l) { return l.slice().sort(function (a, b) {
     return (b.st === 1) - (a.st === 1) || (b.ci != null) - (a.ci != null) || (b.lvl == null ? -999 : b.lvl) - (a.lvl == null ? -999 : a.lvl); })[0] || null; };
@@ -226,7 +229,7 @@ function analyze(s, index, lite) {
   var main = pick(reg.filter(function (c) { return c.r !== 'NR'; }));
   var nrReg = pick(reg.filter(function (c) { return c.r === 'NR' && c.st !== 2; }));
   if (!main || (nrReg && nrReg.ci != null && s.net && s.net.type === 'NR')) main = nrReg || main;
-  var sig = {}; (s.sig || []).forEach(function (x) { if (!sig[x.r]) sig[x.r] = x; });
+  var sig = {}; (s.sig || []).forEach(function (x) { if (!x) return; x = sach(Object.assign({}, x)); if (!sig[x.r]) sig[x.r] = x; });
   if (main && main.lvl == null && sig[main.r]) { main.lvl = main.rsrp = sig[main.r].rsrp; if (main.rsrq == null) main.rsrq = sig[main.r].rsrq; }
   if (main && main.snr == null && sig[main.r] && sig[main.r].snr != null) main.snr = sig[main.r].snr;
   var out = { t: s.t, pos: pos, raw: s, main: main, m: null, g: null, nr: null, nrm: null, nrg: null, neigh: [], home: home };
@@ -273,7 +276,7 @@ function toCsv(list, nguoi) {
   var rows = [CSV_COLS.map(csvQ).join(',')];
   list.forEach(function (a) {
     var p = a.pos || {}, c = a.main || {}, m = a.m || {}, k = m.cell || {}, n = a.nr || {}, nk = a.nrm && a.nrm.cell || {};
-    rows.push([stamp(a.t), p.lat, p.lon, r1(p.acc), p.spd == null ? null : r1(p.spd * 3.6), c.tech ? c.tech + (a.nr ? '+5G' : '') : 'Mất sóng', c.mcc != null ? c.mcc + '' + c.mnc : null,
+    rows.push([stamp(a.t), p.lat, p.lon, r1(p.acc), p.spd == null ? null : r1(p.spd * 3.6), c.tech ? c.tech + (a.nr ? '+5G' : '') : 'Mất sóng', c.mcc != null && c.mnc != null ? c.mcc + '' + c.mnc : null,
       c.band, c.arfcn, c.pci, idText(c), c.tac, c.lvl, c.rsrq, c.snr, c.ta, m.siteOnly ? '' : k.name, k.csht, k.site, m.how || m.reason,
       a.g ? Math.round(a.g.d) : null, a.g && !m.siteOnly && a.g.off != null ? Math.round(a.g.off) : null, (m.diffs || []).join('; '), a.age,
       n.pci, n.arfcn, n.lvl, n.snr, nk.name, a.nrg ? Math.round(a.nrg.d) : null, nguoi].map(csvQ).join(','));

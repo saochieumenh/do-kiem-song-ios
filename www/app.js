@@ -6,7 +6,7 @@ var P = load('prefs', { nb: true, follow: true, sub: -1, period: 2, tile: 'none'
 if (P.v !== 2) { P.v = 2; if (P.tile === 'osm') P.tile = 'none'; }      // từ bản này, bản đồ cả nước có sẵn trong máy là mặc định
 var SRC = load('src', {});
 function load(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); for (var a in v) d[a] = v[a]; } catch (e) { } return d; }
-function save() { localStorage.setItem('prefs', JSON.stringify(P)); localStorage.setItem('src', JSON.stringify(SRC)); }
+function save() { try { localStorage.setItem('prefs', JSON.stringify(P)); localStorage.setItem('src', JSON.stringify(SRC)); } catch (e) { toast('Bộ nhớ đầy, chưa lưu được cài đặt'); } }
 function toast(t) { var e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { e.hidden = true; }, 3500); }
 function km(m) { return m == null ? '-' : m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(2).replace('.', ',') + ' km'; }
 function v(a, u) { return a == null ? '-' : a + (u || ''); }
@@ -169,6 +169,8 @@ window.onSample = function (raw) {
   var a = C.analyze(raw, S.index), first = !S.last || !S.last.pos; S.last = a;
   S.hist.push({ t: a.t, q: a.main ? C.noiseOf(a.main).v : null, v: a.main ? a.main.lvl : null, n: a.nr ? a.nr.lvl : null }); while (S.hist.length && S.hist[0].t < a.t - 180000) S.hist.shift();
   var id = a.main ? a.main.r + C.idText(a.main) : null;
+  var ghi = false;      // mẫu này có được ghi vào log không: iPhone chưa đọc được số mới thì không ghi
+  if (S.rec) ghi = !S.rec.sync && (raw.recN == null || raw.recN > S.rec.n);
   if (S.rec && !S.viewLog) { var rn = raw.recN == null ? S.rec.n + 1 : raw.recN; if (S.rec.sync) S.rec.miss = true; else if (rn > S.rec.n) { trail.add(pointOf(a)); S.rec.drawn++; } S.rec.n = rn; }
   drawLive();
   if (a.pos) {
@@ -178,10 +180,10 @@ window.onSample = function (raw) {
       else if (!map.getBounds().pad(-0.2).contains([a.pos.lat, a.pos.lon])) map.panTo([a.pos.lat, a.pos.lon]);
     }
   }
-  if (id && S.lastCell && id !== S.lastCell) toast('Đổi cell: ' + (a.m.cell && !a.m.siteOnly ? a.m.cell.name : (C.idText(a.main) || 'PCI ' + a.main.pci)));
+  if (id && S.lastCell && id !== S.lastCell) toast('Đổi cell: ' + (a.m.cell && !a.m.siteOnly ? a.m.cell.name : (C.idText(a.main) || (a.main.pci == null ? 'chưa rõ' : 'PCI ' + a.main.pci))));
   if (id) S.lastCell = id;
   var kb = canh.mau(a, N.manual); if (kb && S.rec && !S.viewLog) bao(kb);
-  pa.sample(a); phieu.mau(a); renderCard(); renderHome(); if ($('p-sig').classList.contains('on')) renderSig();
+  pa.sample(a, ghi); phieu.mau(a); renderCard(); renderHome(); if ($('p-sig').classList.contains('on')) renderSig();
   renderRec();
 };
 /* Âm báo: app cài mới đọc bằng giọng của máy, kể cả khi tắt màn hình. Bản lõi cũ thì trang này tự đọc hoặc kêu bíp. */
@@ -236,8 +238,8 @@ window.onStatus = function (s) {
   if (t) w.querySelector('button').onclick = function () { N.fixStatus(); };
   S.sims = s.sims || []; if ($('p-set').classList.contains('on')) renderSet();
   S.live = !!s.live; S.tam = !!s.tam;
-  if (!!s.rec !== !!S.rec) S.rec = s.rec ? { name: s.rec, n: s.recN || 0, t: s.recT || Date.now(), drawn: 0 } : null;
-  if (s.rec) ganNguoi(s.rec); if (dangGhi && !S.rec) setTimeout(logT.day, 1500); dangGhi = !!S.rec;
+  if ((s.rec || '') !== (S.rec ? S.rec.name : '')) S.rec = s.rec ? { name: s.rec, n: s.recN || 0, t: s.recT || Date.now(), drawn: 0 } : null;
+  if (s.rec) { ganNguoi(s.rec); pa.theo(s.rec); } if (dangGhi && !S.rec) setTimeout(logT.day, 1500); dangGhi = !!S.rec;
   if (!daMo) { daMo = true; if (S.rec) page('map'); }       // mở lại app khi đang ghi: vào thẳng bản đồ
   renderRec(); var hw = $('hwarn'); hw.hidden = !t; hw.innerHTML = w.innerHTML; if (t) hw.querySelector('button').onclick = function () { N.fixStatus(); };
 };
@@ -338,7 +340,7 @@ function stopRec() { N.stopLog(); S.rec = null; renderRec(); setTimeout(logT.day
 function moDo() { var r = N.startAuto(); if (r) toast(r === 'tat' ? 'Đang ghi. App đang chuyển sang Field Test.' : 'Đang ghi. Vuốt ngang thanh dưới cùng để về Field Test.'); }
 function startRec() {
   trail.clear(); trail.r = 6.5; closeSheet(); var n = N.startLog(); if (!n) { toast('Chưa ghi được log. Kiểm tra quyền Vị trí.'); return null; }
-  ganNguoi(n); S.rec = { name: n, n: 0, t: Date.now(), drawn: 0 }; if (N.auto) moDo(); else toast('Đang ghi. ' + (N.manual ? 'Hãy giữ màn hình sáng trong lúc ghi.' : 'Có thể tắt màn hình, app vẫn đo.')); renderRec(); return n;
+  ganNguoi(n); pa.theo(n); S.rec = { name: n, n: 0, t: Date.now(), drawn: 0 }; if (N.auto) moDo(); else toast('Đang ghi. ' + (N.manual ? 'Hãy giữ màn hình sáng trong lúc ghi.' : 'Có thể tắt màn hình, app vẫn đo.')); renderRec(); return n;
 }
 $('bRec').onclick = function () {
   if (S.viewLog) { dongLog(); return; }
@@ -351,7 +353,7 @@ $('bRec').onclick = function () {
 };
 /* Người đo: gắn vào từng log lúc bắt đầu đo, đổi tài khoản sau đó không làm đổi. tk = 1: lấy từ tài khoản đăng nhập nên không sửa tay. */
 var ND = (function () { try { return JSON.parse(localStorage.getItem('nguoido')) || {}; } catch (e) { return {}; } })();
-ND.log = ND.log || {};
+if (typeof ND !== 'object') ND = {}; ND.log = ND.log || {};
 function luuNd() { try { localStorage.setItem('nguoido', JSON.stringify(ND)); } catch (e) { toast('Bộ nhớ đầy, chưa lưu được tên người đo'); } }
 function mTinh(n) { return n.slice(0, 5) === 'tinh:' ? logT.meta(n.slice(5)) : null; }      // log mở từ máy chủ của tỉnh mang tên tinh:mã
 function tenLog(n) { var m = mTinh(n), q = ND.log[n]; return m ? m.nguoi : q ? q.ten : ''; }
@@ -399,13 +401,13 @@ var tabLog = 'may';
 function giuLog() { var y = $('p-log').scrollTop; renderLogs(); $('p-log').scrollTop = y; }
 /* Log của cả tỉnh trên máy chủ */
 function veTinh(o) {
-  var h = document.createElement('div'), tim = '', hen; h.innerHTML = '<input id="ltk" type="text" autocomplete="off" placeholder="Tìm người đo, xã hoặc ngày, ví dụ 20261229"><div id="lts"></div><div id="ltm"></div>'; o.appendChild(h);
-  $('ltk').oninput = function () { var v = this.value.trim(); clearTimeout(hen); hen = setTimeout(function () { tim = v; tai(0); }, 400); }; tai(0);
+  var h = document.createElement('div'), tim = '', hen, s, xt; h.innerHTML = '<input id="ltk" type="text" autocomplete="off" placeholder="Tìm người đo, xã hoặc ngày, ví dụ 20261229"><div id="lts"></div><div id="ltm"></div>'; o.appendChild(h); s = h.querySelector('#lts'); xt = h.querySelector('#ltm');      // giữ phần tử: hẹn giờ tìm có thể chạy khi đã rời trang
+  $('ltk').oninput = function () { var v = this.value.trim(); clearTimeout(hen); hen = setTimeout(function () { if (!s.isConnected) return; tim = v; tai(0); }, 400); }; tai(0);
   function tai(truoc) {
-    var s = $('lts'), cu = tim; if (!truoc) s.innerHTML = '<p class="sub">Đang tải</p>'; $('ltm').innerHTML = '';
+    var cu = tim; if (!truoc) s.innerHTML = '<p class="sub">Đang tải</p>'; xt.innerHTML = '';
     logT.ds(truoc, tim).then(function (r) {
       if (!s.isConnected || cu !== tim) return; if (!truoc) s.innerHTML = (r.day >= 70 ? '<p class="sub alert">Kho log trên máy chủ đã dùng ' + r.day + '%. Admin nên xoá bớt log cũ.</p>' : '') + (r.l.length ? '' : '<p class="sub">' + (tim ? 'Không tìm thấy log nào.' : 'Tỉnh chưa có log nào trên máy chủ. Ai đăng nhập rồi đo thì log tự gửi lên đây khi bấm Dừng.') + '</p>');
-      r.l.forEach(function (m) { s.appendChild(theLog({ name: 'tinh:' + m.id, size: m.byte }, m)); }); if (r.l.length === 50) { $('ltm').innerHTML = '<div class="btns"><button class="b">Xem thêm</button></div>'; $('ltm').querySelector('button').onclick = function () { tai(r.l[49].luc); }; }
+      r.l.forEach(function (m) { s.appendChild(theLog({ name: 'tinh:' + m.id, size: m.byte }, m)); }); if (r.l.length === 50) { xt.innerHTML = '<div class="btns"><button class="b">Xem thêm</button></div>'; xt.querySelector('button').onclick = function () { tai(r.l[49].luc); }; }
     }, function (e) { if (s.isConnected) s.innerHTML = '<p class="sub">' + E(e.message) + '</p>'; });
   }
 }
@@ -545,7 +547,7 @@ if (N.manual) {
       if (f.id && ci == null) { toast('Cell Identity phải là số, hoặc dạng eNodeB-CI với 4G'); return; }
       if (ci == null && (n(f.pci) == null || n(f.arfcn) == null)) { toast('Nhập Cell Identity, hoặc cả PCI và ARFCN'); return; }
       if (f.r === 'WCDMA' && ci != null && n(f.tac) == null) { toast('3G cần nhập thêm LAC'); return; }
-      localStorage.setItem('cellForm', JSON.stringify(f));
+      try { localStorage.setItem('cellForm', JSON.stringify(f)); } catch (e) { }
       var c = { r: f.r, reg: true, st: 1, mcc: '452', mnc: '02' }; if (ci != null) c.ci = ci; if (n(f.tac) != null) c.tac = n(f.tac); if (n(f.pci) != null) c.pci = n(f.pci); if (n(f.arfcn) != null) c.arfcn = n(f.arfcn); if (p != null) c.rsrp = p > 0 ? -p : p;
       closeSheet(); N.setCell(c); if (S.last && S.last.pos) fit(); else toast('Đang chờ vị trí GPS');
     };
