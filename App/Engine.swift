@@ -38,6 +38,7 @@ final class Engine: NSObject, CLLocationManagerDelegate {
     /// Người dùng bật âm báo trong Cài đặt
     var voiceOn = true
     private let voice = AVSpeechSynthesizer()
+    private var cho: [AVAudioPlayer] = []
 
     private let q = DispatchQueue(label: "engine")
     private let js = JSContext()!
@@ -180,17 +181,23 @@ final class Engine: NSObject, CLLocationManagerDelegate {
             DispatchQueue.main.async {
                 self.onSample?(json, b)
                 // Đang mở giao diện thì giao diện tự báo; ở đây chỉ báo khi đang ở Field Test hoặc app khác
-                if let t = b["noi"] as? String, UIApplication.shared.applicationState != .active { self.say(t) }
+                if let t = b["noi"] as? String, UIApplication.shared.applicationState != .active { self.say(t, b["noiK"] as? String ?? "") }
             }
         }
     }
 
     /// Đọc câu báo ngắn (gọi trên main), không dừng nhạc hay chỉ đường của app khác.
-    func say(_ t: String) {
+    /// Có file thu sẵn trong thư mục giong của giao diện thì phát file, không có mới dùng giọng của máy.
+    func say(_ t: String, _ k: String = "") {
         guard voiceOn else { return }
         let s = AVAudioSession.sharedInstance()
         if s.category != .playback { try? s.setCategory(.playback, options: .mixWithOthers) }
         try? s.setActive(true)
+        if !k.isEmpty, k.allSatisfy({ $0.isASCII && $0.isLetter }), let p = try? AVAudioPlayer(contentsOf: Updater.shared.file("giong/\(k).mp3")) {
+            p.volume = 1; cho.removeAll { !$0.isPlaying }
+            if let c = cho.last { p.play(atTime: c.deviceCurrentTime + max(0, c.duration - c.currentTime) + 0.1) } else { p.play() }      // câu sau chờ câu trước đọc xong
+            if cho.count < 3 { cho.append(p) }; return
+        }
         let u = AVSpeechUtterance(string: t); u.voice = AVSpeechSynthesisVoice(language: "vi-VN")
         voice.speak(u)
     }

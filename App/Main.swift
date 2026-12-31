@@ -116,7 +116,7 @@ final class MainController: UIViewController, WKUIDelegate, WKNavigationDelegate
             if p != engine.period { engine.period = p; engine.schedule() }
             UIApplication.shared.isIdleTimerDisabled = o["awake"] as? Bool ?? true
             engine.voiceOn = o["bao"] as? Bool ?? true
-        case "bao": engine.say(a.count > 1 ? a[1] as? String ?? "" : ""); return true
+        case "bao": engine.say(a.count > 1 ? a[1] as? String ?? "" : "", a.first as? String ?? ""); return true
         case "updInfo": return json(Updater.shared.tinhTrang)
         case "updCheck": Updater.shared.kiemTra()
         case "updGet": Updater.shared.taiGoi()

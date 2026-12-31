@@ -51,7 +51,7 @@ function veThem(o) {
 }
 function brief(json) {
   var s = JSON.parse(json), a = Core.analyze(s, IX), m = a.main, k = a.m && a.m.cell, o = { title: 'Chưa đọc được cell', sub: 'Kéo cửa sổ này xuống dưới cùng', note: '', color: Core.levelOf(m ? m.lvl : null).color };
-  if (s.recN != null) { if (!dangGhi) canh = new Core.Bao(); var kb = canh.mau(a, true); if (kb) o.noi = Core.LOI[kb]; } dangGhi = s.recN != null;
+  if (s.recN != null) { if (!dangGhi) canh = new Core.Bao(); var kb = canh.mau(a, true); if (kb) { o.noi = Core.DOC[kb]; o.noiK = kb; } } dangGhi = s.recN != null;
   if (a.pos) { o.lat = a.pos.lat; o.lon = a.pos.lon; }
   themVet(s, a, m); veThem(o);
   if (!m) return JSON.stringify(o);

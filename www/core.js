@@ -31,7 +31,7 @@ Bao.prototype.mau = function (a, tay) {
   if (id && cu && cu !== id && a.t - this.luc >= 5000) { this.luc = a.t; return 'doi'; }
   return '';
 };
-var LOI = { mat: 'Mất sóng', co: 'Có sóng lại', doi: 'Đổi cell', du: 'Đã đủ dữ liệu', phieu: 'Có phiếu mới' };
+var LOI = { mat: 'Mất sóng', co: 'Có sóng lại', doi: 'Đổi cell', du: 'Đã đủ dữ liệu', phieu: 'Có phiếu mới' }, DOC = Object.assign({}, LOI, { doi: 'Đổi xeo' });      // DOC: chữ đưa cho giọng máy đọc, vì giọng máy đọc "cell" thành "xe"
 /* Chất lượng (nhiễu): ưu tiên SINR; máy không báo SINR thì dùng RSRQ, 3G dùng Ec/No. */
 var QC = ['Rất sạch', 'Sạch', 'Nhiễu nhẹ', 'Nhiễu', 'Nhiễu nặng'], QT = { SINR: [20, 13, 5, 0], RSRQ: [-9, -11.5, -14, -17], 'Ec/No': [-6, -8, -11, -14] };
 function noiseOf(m) {
@@ -378,6 +378,6 @@ function parseShortcutLog(text, index) {
 }
 
 root.Core = { fixOcr: fixOcr, parseFieldTest: parseFieldTest, parseShortcutLog: parseShortcutLog, parseCel: parseCel, Index: Index, analyze: analyze, dist: dist, bearing: bearing, dest: dest, angDiff: angDiff, geometry: geometry,
-  levelOf: levelOf, Bao: Bao, LOI: LOI, noiseOf: noiseOf, interference: interference, QC: QC, CLASSES: CLASSES, bandOf: bandOf, toCsv: toCsv, toKml: toKml, summarize: summarize, idText: idText, stamp: stamp, esc: x };
+  levelOf: levelOf, Bao: Bao, LOI: LOI, DOC: DOC, noiseOf: noiseOf, interference: interference, QC: QC, CLASSES: CLASSES, bandOf: bandOf, toCsv: toCsv, toKml: toKml, summarize: summarize, idText: idText, stamp: stamp, esc: x };
 if (typeof module !== 'undefined') module.exports = root.Core;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -186,13 +186,23 @@ window.onSample = function (raw) {
   pa.sample(a, ghi); phieu.mau(a); renderCard(); renderHome(); if ($('p-sig').classList.contains('on')) renderSig();
   renderRec();
 };
-/* Âm báo: app cài mới đọc bằng giọng của máy, kể cả khi tắt màn hình. Bản lõi cũ thì trang này tự đọc hoặc kêu bíp. */
-var canh = new C.Bao(), loa = null;
-function bao(k) {
-  if (!P.am || (N.bao && N.bao(k, C.LOI[k]) !== false)) return;
+/* Âm báo: phát giọng nam thu sẵn (thư mục giong). iPhone do phần lõi phát, vì công tắc im lặng chặn tiếng của trang.
+   Android và bản web phát ngay tại đây; không phát được thì nhờ giọng của máy, cuối cùng là kêu bíp. */
+var canh = new C.Bao(), loa = null, giong = {};
+function moLoa() { try { loa = loa || new (window.AudioContext || window.webkitAudioContext)(); if (loa.state !== 'running') loa.resume(); } catch (e) { } }
+if (!N.auto) document.addEventListener('click', moLoa, true);      // trình duyệt chỉ cho phát tiếng sau lần chạm đầu tiên
+function phat(k) {
+  if (N.auto) return Promise.reject(); moLoa(); if (!loa || loa.state !== 'running') return Promise.reject();
+  giong[k] = giong[k] || fetch('giong/' + k + '.mp3').then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { return new Promise(function (ok, hong) { loa.decodeAudioData(b, ok, hong); }); });
+  giong[k].catch(function () { delete giong[k]; });
+  return giong[k].then(function (b) { var s = loa.createBufferSource(); s.buffer = b; s.connect(loa.destination); s.start(); });
+}
+function bao(k) { if (P.am) phat(k).catch(function () { baoMay(k); }); }
+function baoMay(k) {
+  if (N.bao && N.bao(k, C.DOC[k]) !== false) return;
   try {
-    var g = k !== 'doi' && window.speechSynthesis && speechSynthesis.getVoices().filter(function (x) { return /^vi/i.test(x.lang); })[0];
-    if (g) { var u = new SpeechSynthesisUtterance(C.LOI[k]); u.voice = g; u.lang = g.lang; speechSynthesis.speak(u); return; }
+    var g = window.speechSynthesis && speechSynthesis.getVoices().filter(function (x) { return /^vi/i.test(x.lang); })[0];
+    if (g) { var u = new SpeechSynthesisUtterance(C.DOC[k]); u.voice = g; u.lang = g.lang; speechSynthesis.speak(u); return; }
     loa = loa || new (window.AudioContext || window.webkitAudioContext)(); if (loa.resume) loa.resume();
     ({ mat: [440, 330, 330], co: [440, 660], doi: [880], du: [660, 660, 880], phieu: [660, 880] })[k].forEach(function (f, i) { var o = loa.createOscillator(), v = loa.createGain(), t = loa.currentTime + i * 0.22; o.frequency.value = f; v.gain.setValueAtTime(0.35, t); v.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.connect(v); v.connect(loa.destination); o.start(t); o.stop(t + 0.2); });
   } catch (e) { }
