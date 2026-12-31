@@ -42,6 +42,9 @@ w = noi(); doi("!!window.Native&&!document.querySelector('#p-home.on .khong')&&(
 x = adb('shell', 'dumpsys', 'window', 'windows'); m = re.search(r'type=statusBars[^\n]*frame=\[0,0\]\[\d+,(\d+)\]', x + adb('shell', 'dumpsys', 'window')); sb = int(m.group(1)) if m else 0
 H = int(re.search(r'(\d+)x(\d+)', adb('shell', 'wm', 'size')).group(2)); tren = [sb if js('innerHeight*devicePixelRatio') < H - 5 else 0]; print('thanh trạng thái', sb, 'lệch', tren, 'cao', H, js('innerHeight*devicePixelRatio'))
 print('phiên bản', js('Native.version()'), js('navigator.userAgent')); print('đáy trang và thanh dưới', js("[document.querySelector('.page.on').getBoundingClientRect().bottom,document.querySelector('nav').getBoundingClientRect().top,document.body.className]+''")); assert js("document.querySelector('.page.on').getBoundingClientRect().bottom<=document.querySelector('nav').getBoundingClientRect().top+1"); assert not js("document.querySelector('#warn').hidden===false"), js("document.querySelector('#warn').innerText")
+# Giọng thu sẵn: phần lõi phát được đủ năm câu (khi tắt màn hình), trang cũng phát được (khi đang mở app)
+adb('logcat', '-c'); [(js(f"Native.bao('{k}','x')"), time.sleep(1.6)) for k in ('mat', 'co', 'doi', 'du', 'phieu')]; l = adb('logcat', '-d'); open('kq/am-thanh.txt', 'w').write(l); assert 'phat ' not in ''.join(x for x in l.split('\n') if 'AmThanh' in x), 'lõi không phát được giọng'
+print('giọng', js("fetch('giong/doi.mp3').then(r=>r.arrayBuffer()).then(b=>new AudioContext().decodeAudioData(b)).then(b=>'trang đọc được '+b.duration.toFixed(2)+' giây')"), '| lõi mở trình phát', len(re.findall('MediaPlayer|NuPlayer', l)), 'dòng')
 for i in range(3): adb('emu', 'geo', 'fix', '108.0071', '14.0062'); time.sleep(1)
 print('mẫu đo', js("document.querySelector('#hsig').innerText")); js('window.KIEM_DUNG=1'); js(open('test/kiem.js', encoding='utf-8').read().rstrip().rstrip(';'), False)
 h = time.time() + 90
